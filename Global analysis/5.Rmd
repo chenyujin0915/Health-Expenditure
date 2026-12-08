@@ -1,0 +1,674 @@
+---
+title: "RQ2: Does pre-contraction public financing modify the spending response?"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Analysis plan
+
+RQ2 asks whether the response of GHE and OOP to a contraction onset
+differs with the domestic public financing share measured two years
+before the anchor year. The primary estimand is the onset x public share
+interaction, per 10 percentage points, at h = 0, 1, 2.
+
+The evidence is built in four steps:
+
+1. **Is there a modification, and how large could it be?** Interaction
+   models with CR2 inference; joint tests across horizons with Holm
+   adjustment across the two outcomes; and the difference in the onset
+   response between the 75th and 25th percentiles of the share, so the
+   result reads on the same scale as RQ1 (Table 3; Figure 4).
+2. **What does it look like in practice?** Onset responses at the 25th,
+   50th and 75th percentiles of the share (Figure 4).
+3. **Is the answer robust?** Alternative inference, alternative timing of
+   the share, alternative samples and definitions, and a split into
+   between- and within-economy variation (Supplementary table).
+4. **Is the share standing in for other features of the economy?**
+   (a) Onset responses by third of the share, which relaxes linearity.
+   (b) A model that adds onset interactions with income (log GDP per
+   capita), reliance on out-of-pocket payments and fiscal capacity
+   (general government expenditure as % of GDP), all measured at t-2,
+   as in RQ1. The public share rises with income and falls with
+   out-of-pocket reliance, so this shows whether the share coefficient
+   changes once the other characteristics are held fixed, and whether
+   any of them modifies the response instead (Supplementary table).
+
+Placebo pre-trend tests for the interaction are in
+`diagnostic_analysis_revised.Rmd`. With 157 economy clusters, CR2 with
+Satterthwaite degrees of freedom is used throughout; the wild cluster
+bootstrap used for the 19-economy panel is not repeated.
+
+## 0. Settings
+
+```{r settings}
+input_rds <- "analysis_data_WDI_health_panel_2000_2023_157_economies.rds"
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(clubSandwich)
+library(sandwich)
+library(flextable)
+library(officer)
+
+alpha    <- 0.05
+horizons <- 0:2
+outcomes <- c("ghe", "oop")
+controls <- c("gdp_growth_l1", "aging_l1", "unemployment_l1", "urbanization_l1")
+
+# Explicit interaction columns keep coefficient names stable across models
+main_terms <- c("contraction_onset", "mod", "onset_x_mod")
+
+outcome_labels <- c(ghe = "Government health expenditure",
+                    oop = "Out-of-pocket expenditure")
+
+table_dir  <- "outputs/tables"
+figure_dir <- "outputs/figures"
+dir.create(table_dir,  recursive = TRUE, showWarnings = FALSE)
+dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## 1. Analytical sample and context characteristics
+
+Context characteristics are defined as in `RQ1_revised.Rmd` and measured
+at t-2. Income enters on the log scale because it is standardized in a
+linear interaction below.
+
+```{r sample}
+analysis_data <- readRDS(input_rds) %>%
+  mutate(contraction_onset = as.integer(contraction_onset))
+
+stopifnot(
+  all(c("GDP.PC", "GHE.GDP.P", "GHE.GGE.P") %in% names(analysis_data)),
+  all(analysis_data$GDP.PC > 0, na.rm = TRUE),
+  all(analysis_data$GHE.GGE.P > 0 & analysis_data$GHE.GGE.P <= 100, na.rm = TRUE)
+)
+
+analysis_data <- analysis_data %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    ln_gdp_pc_l2 = lag(log(GDP.PC), 2),
+    oop_share_l2 = lag(100 * OOP.PC / HEX.PC, 2),
+    gge_gdp_l2   = lag(100 * GHE.GDP.P / GHE.GGE.P, 2)
+  ) %>%
+  ungroup()
+
+# Set the moderator used in a model: centered at 60%, per 10 points
+set_mod <- function(d, mod_var) {
+  d %>% mutate(mod = .data[[mod_var]], onset_x_mod = contraction_onset * mod)
+}
+
+data_rq2 <- analysis_data %>%
+  filter(rq2_main) %>%
+  arrange(id, year) %>%
+  set_mod("public_c10")
+
+outcome_vars <- as.vector(outer(outcomes, horizons, function(o, h) paste0("y_", o, "_h", h)))
+stopifnot(
+  !anyDuplicated(data_rq2[c("id", "year")]),
+  all(complete.cases(data_rq2[c(main_terms, controls, outcome_vars, "public_share_l2")])),
+  all(abs(data_rq2$public_c10 - (data_rq2$public_share_l2 - 60) / 10) < 1e-8)
+)
+
+N <- nrow(data_rq2)
+G <- n_distinct(data_rq2$id)
+n_onsets <- sum(data_rq2$contraction_onset)
+
+if (G == 157) stopifnot(N == 2381, n_onsets == 433)
+
+# Representative levels of the share and the interquartile distance
+share_q <- quantile(data_rq2$public_share_l2, c(0.25, 0.50, 0.75), names = FALSE)
+names(share_q) <- c("P25", "P50", "P75")
+iqr_c10 <- unname(share_q["P75"] - share_q["P25"]) / 10
+
+tibble(Observations = N, Economies = G, Onsets = n_onsets,
+       P25 = share_q[1], P50 = share_q[2], P75 = share_q[3],
+       IQR_points = 10 * iqr_c10)
+
+# How closely the share tracks the other characteristics
+data_rq2 %>%
+  select(public_share_l2, ln_gdp_pc_l2, oop_share_l2, gge_gdp_l2) %>%
+  cor(use = "pairwise.complete.obs") %>%
+  round(2)
+```
+
+## 2. Estimation and inference functions
+
+Same functions as in `RQ1_revised.Rmd`, plus linear contrasts.
+
+```{r functions}
+# Panel local projection with economy and year fixed effects.
+# `check` lists the coefficients that must be estimable.
+fit_lp <- function(d, y, terms, check = terms) {
+  fit <- lm(reformulate(c(terms, "factor(id)", "factor(year)"), response = y),
+            data = d, na.action = na.fail)
+  stopifnot(nobs(fit) == nrow(d), !anyNA(coef(fit)[check]))
+  fit
+}
+
+# CR2 inference with Satterthwaite df
+infer_cr2 <- function(fit, d, coefs) {
+  V  <- vcovCR(fit, cluster = d$id, type = "CR2")
+  ct <- as.data.frame(coef_test(fit, vcov = V, test = "Satterthwaite", coefs = coefs))
+  ct <- ct[match(coefs, ct$Coef), ]
+  tibble(
+    Term     = coefs,
+    Estimate = ct$beta,
+    SE       = ct$SE,
+    DF       = ct$df_Satt,
+    CI_lower = ct$beta - qt(1 - alpha / 2, ct$df_Satt) * ct$SE,
+    CI_upper = ct$beta + qt(1 - alpha / 2, ct$df_Satt) * ct$SE,
+    P        = ct$p_Satt
+  )
+}
+
+# Alternative inference: two-way clustering or Driscoll-Kraay
+infer_alt <- function(fit, d, coef_name, type = c("twoway", "dk")) {
+  type <- match.arg(type)
+  if (type == "twoway") {
+    V  <- vcovCL(fit, cluster = as.data.frame(d[c("id", "year")]), type = "HC1", multi0 = FALSE)
+    df <- min(n_distinct(d$id), n_distinct(d$year)) - 1
+  } else {
+    V  <- vcovPL(fit, cluster = d$id, order.by = d$year, lag = 2, adjust = TRUE)
+    df <- n_distinct(d$year) - 1
+  }
+  b  <- unname(coef(fit)[coef_name])
+  se <- sqrt(V[coef_name, coef_name])
+  tibble(Term = coef_name, Estimate = b, SE = se, DF = df,
+         CI_lower = b - qt(1 - alpha / 2, df) * se,
+         CI_upper = b + qt(1 - alpha / 2, df) * se,
+         P = 2 * pt(-abs(b / se), df))
+}
+
+# CR2 linear combinations of coefficients (rows of L), Satterthwaite df
+infer_contrast <- function(fit, d, L) {
+  V  <- vcovCR(fit, cluster = d$id, type = "CR2")
+  lc <- as.data.frame(linear_contrast(fit, vcov = V, contrasts = L,
+                                      test = "Satterthwaite", level = 1 - alpha,
+                                      p_values = TRUE))
+  lc <- lc[match(rownames(L), lc$Coef), ]
+  stopifnot(max(abs(lc$Est - drop(L %*% coef(fit)))) < 1e-7)
+  tibble(Contrast = rownames(L), Estimate = lc$Est, SE = lc$SE, DF = lc$df,
+         CI_lower = lc$CI_L, CI_upper = lc$CI_U, P = lc$p_val)
+}
+
+# Contrast matrix: one row per named weight, columns matching coef(fit)
+contrast_matrix <- function(fit, weights) {
+  L <- matrix(0, nrow = length(weights[[1]]), ncol = length(coef(fit)),
+              dimnames = list(names(weights[[1]]), names(coef(fit))))
+  for (term in names(weights)) L[, term] <- weights[[term]]
+  L
+}
+
+format_p  <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+format_ci <- function(lo, hi) sprintf("[%.2f, %.2f]", lo, hi)
+format_est_ci <- function(b, lo, hi) sprintf("%.2f %s", b, format_ci(lo, hi))
+```
+
+## 3. Interaction models (Table 3, Panel A)
+
+For each outcome and horizon:
+
+* **Onset at 60%**: onset response at a public share of 60%.
+* **Interaction**: change in the onset response per 10-point higher share.
+* **P75 vs P25**: interaction x interquartile distance, i.e. how much the
+  onset response differs between a typical high-share and low-share
+  economy. Its confidence interval shows the range of modification the
+  data are compatible with, on the same scale as the RQ1 average response.
+
+```{r main_models}
+grid <- expand.grid(Outcome = outcomes, Horizon = horizons, stringsAsFactors = FALSE)
+
+main_models <- setNames(lapply(seq_len(nrow(grid)), function(k) {
+  fit_lp(data_rq2, paste0("y_", grid$Outcome[k], "_h", grid$Horizon[k]),
+         c(main_terms, controls))
+}), paste0(grid$Outcome, "_h", grid$Horizon))
+
+main_results <- bind_rows(lapply(seq_len(nrow(grid)), function(k) {
+  o <- grid$Outcome[k]; h <- grid$Horizon[k]
+  infer_cr2(main_models[[paste0(o, "_h", h)]], data_rq2, main_terms) %>%
+    mutate(Outcome = o, Horizon = h, .before = 1)
+}))
+
+interaction <- main_results %>%
+  filter(Term == "onset_x_mod") %>%
+  mutate(IQR_estimate = Estimate * iqr_c10,
+         IQR_lower    = CI_lower * iqr_c10,
+         IQR_upper    = CI_upper * iqr_c10) %>%
+  arrange(match(Outcome, outcomes), Horizon)
+
+onset_60 <- main_results %>% filter(Term == "contraction_onset")
+
+interaction %>%
+  select(Outcome, Horizon, Estimate, CI_lower, CI_upper, P,
+         IQR_estimate, IQR_lower, IQR_upper) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 4. Joint tests of the interaction (Table 3, Panel B)
+
+The three horizons are stacked with horizon-specific coefficients and
+fixed effects, so the CR2 covariance captures dependence between horizons
+within economies. Holm adjustment is applied to the test of no
+modification across the two outcomes.
+
+```{r joint_tests}
+X <- model.matrix(reformulate(c(main_terms, controls, "factor(id)", "factor(year)")),
+                  data = data_rq2)
+X_names <- make.names(colnames(X), unique = TRUE)
+int_col <- match("onset_x_mod", colnames(X))
+
+X_stack <- kronecker(diag(length(horizons)), X)
+colnames(X_stack) <- unlist(lapply(horizons, function(h) paste0("h", h, "__", X_names)))
+stack_cluster <- rep(data_rq2$id, times = length(horizons))
+
+joint_results <- bind_rows(lapply(outcomes, function(o) {
+  Y <- as.vector(as.matrix(data_rq2[paste0("y_", o, "_h", horizons)]))
+  stacked <- lm(Y ~ 0 + ., data = data.frame(Y = Y, X_stack, check.names = FALSE))
+  stopifnot(stacked$rank == ncol(X_stack))
+  V <- vcovCR(stacked, cluster = stack_cluster, type = "CR2")
+
+  # Stacked coefficients must reproduce the horizon-by-horizon estimates
+  idx <- match(paste0("h", horizons, "__", X_names[int_col]), names(coef(stacked)))
+  stopifnot(max(abs(coef(stacked)[idx] -
+                      interaction$Estimate[interaction$Outcome == o])) < 1e-6)
+
+  C_zero <- matrix(0, length(horizons), length(coef(stacked)))
+  C_zero[cbind(seq_along(horizons), idx)] <- 1
+  C_equal <- rbind(C_zero[2, ] - C_zero[1, ], C_zero[3, ] - C_zero[1, ])
+
+  bind_rows(lapply(list(`No modification at any horizon` = C_zero,
+                        `Equal modification across horizons` = C_equal), function(C) {
+    wt <- as.data.frame(Wald_test(stacked, constraints = C, vcov = V,
+                                  null_constant = rep(0, nrow(C)), test = "HTZ"))
+    tibble(F = wt$Fstat, DF1 = wt$df_num, DF2 = wt$df_denom, P = wt$p_val)
+  }), .id = "Hypothesis") %>%
+    mutate(Outcome = o, .before = 1)
+})) %>%
+  group_by(Hypothesis) %>%
+  mutate(P_Holm = if (first(Hypothesis) == "No modification at any horizon")
+                    p.adjust(P, method = "holm") else NA_real_) %>%
+  ungroup()
+
+joint_results %>% mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 5. Onset responses at representative shares (Figure 4)
+
+```{r conditional}
+conditional <- bind_rows(lapply(seq_len(nrow(grid)), function(k) {
+  o <- grid$Outcome[k]; h <- grid$Horizon[k]
+  fit <- main_models[[paste0(o, "_h", h)]]
+  L <- contrast_matrix(fit, list(
+    contraction_onset = setNames(rep(1, 3), names(share_q)),
+    onset_x_mod       = setNames((share_q - 60) / 10, names(share_q))
+  ))
+  infer_contrast(fit, data_rq2, L) %>%
+    mutate(Outcome = o, Horizon = h, Share = unname(share_q[Contrast]), .before = 1)
+}))
+
+conditional %>% mutate(across(where(is.double), ~ round(.x, 2)))
+```
+
+## 6. Robustness of the h = 2 interaction
+
+Each row changes one element of the main specification. The between and
+within rows come from one model that splits the share into its economy
+mean and the deviation from that mean.
+
+```{r robustness}
+matched <- analysis_data %>% filter(rq2_matched_l3) %>% arrange(id, year)
+
+decomp_data <- data_rq2 %>%
+  group_by(id) %>%
+  mutate(share_mean = mean(public_share_l2)) %>%
+  ungroup() %>%
+  mutate(mod_within      = (public_share_l2 - share_mean) / 10,
+         onset_x_between = contraction_onset * (share_mean - 60) / 10,
+         onset_x_within  = contraction_onset * mod_within)
+
+strict_data <- data_rq2 %>%
+  filter(!is.na(contraction_m1)) %>%
+  mutate(contraction_onset = contraction_m1) %>%
+  set_mod("public_c10")
+
+rob_specs <- list(
+  list(label = "Main specification (CR2)", d = data_rq2, inf = "cr2"),
+  list(label = "Two-way clustering (economy, year)", d = data_rq2, inf = "twoway"),
+  list(label = "Driscoll-Kraay (2 lags)", d = data_rq2, inf = "dk"),
+  list(label = "Share at t-1", d = set_mod(data_rq2, "public_c10_l1"), inf = "cr2"),
+  list(label = "Share at t-2, matched sample", d = set_mod(matched, "public_c10"), inf = "cr2"),
+  list(label = "Share at t-3, matched sample", d = set_mod(matched, "public_c10_l3"), inf = "cr2"),
+  list(label = "Share averaged over t-1 to t-3", d = set_mod(matched, "public_c10_avg3"), inf = "cr2"),
+  list(label = "Excluding extreme annual changes",
+       d = set_mod(filter(analysis_data, rq2_main, rq2_no_extreme), "public_c10"), inf = "cr2"),
+  list(label = "Anchor years to 2017 (pre-pandemic)",
+       d = set_mod(filter(analysis_data, rq2_pre_covid), "public_c10"), inf = "cr2"),
+  list(label = "Onset defined as growth below -1%", d = strict_data, inf = "cr2")
+)
+
+robustness <- bind_rows(lapply(rob_specs, function(s) {
+  bind_rows(lapply(outcomes, function(o) {
+    fit <- fit_lp(s$d, paste0("y_", o, "_h2"), c(main_terms, controls))
+    res <- if (s$inf == "cr2") infer_cr2(fit, s$d, "onset_x_mod")
+           else infer_alt(fit, s$d, "onset_x_mod", s$inf)
+    bind_cols(tibble(Specification = s$label, Outcome = o,
+                     Observations = nrow(s$d), Onsets = sum(s$d$contraction_onset)),
+              select(res, Estimate, SE, CI_lower, CI_upper, P))
+  }))
+}))
+
+# Between- and within-economy components (the between main effect is
+# absorbed by the economy fixed effects)
+decomp <- bind_rows(lapply(outcomes, function(o) {
+  fit <- fit_lp(decomp_data, paste0("y_", o, "_h2"),
+                c("contraction_onset", "mod_within", "onset_x_between", "onset_x_within", controls))
+  infer_cr2(fit, decomp_data, c("onset_x_between", "onset_x_within")) %>%
+    transmute(Specification = if_else(Term == "onset_x_between",
+                                      "Between-economy component",
+                                      "Within-economy component"),
+              Outcome = o, Observations = nrow(decomp_data),
+              Onsets = sum(decomp_data$contraction_onset),
+              Estimate, SE, CI_lower, CI_upper, P)
+}))
+
+robustness <- bind_rows(robustness, decomp) %>%
+  mutate(Specification = factor(Specification,
+                                levels = c(sapply(rob_specs, `[[`, "label"),
+                                           "Between-economy component",
+                                           "Within-economy component")))
+
+robustness %>% mutate(across(where(is.double), ~ round(.x, 3))) %>% print(n = Inf)
+```
+
+## 7. Is the share standing in for other characteristics? (h = 2)
+
+### 7a. Onset responses by third of the public financing share
+
+Thirds of the share at t-2 replace the linear interaction. The model has
+onset indicators for each third and main effects for the thirds; a CR2
+Wald test (HTZ) asks whether the three responses are equal.
+
+```{r share_thirds}
+tercile_labels <- c("Lowest third", "Middle third", "Highest third")
+share_cuts <- quantile(data_rq2$public_share_l2, c(0, 1/3, 2/3, 1))
+
+thirds_data <- data_rq2 %>%
+  mutate(third = cut(public_share_l2, share_cuts, labels = tercile_labels, include.lowest = TRUE),
+         grp_T2 = as.integer(third == tercile_labels[2]),
+         grp_T3 = as.integer(third == tercile_labels[3]),
+         onset_T1 = contraction_onset * (third == tercile_labels[1]),
+         onset_T2 = contraction_onset * grp_T2,
+         onset_T3 = contraction_onset * grp_T3)
+onset_terms <- c("onset_T1", "onset_T2", "onset_T3")
+
+third_ranges <- thirds_data %>% group_by(third) %>%
+  summarise(Range = sprintf("%.1f%% to %.1f%%", min(public_share_l2), max(public_share_l2)),
+            Onsets = sum(contraction_onset), .groups = "drop")
+
+share_thirds <- bind_rows(lapply(outcomes, function(o) {
+  fit <- fit_lp(thirds_data, paste0("y_", o, "_h2"),
+                c(onset_terms, "grp_T2", "grp_T3", controls), check = onset_terms)
+  V  <- vcovCR(fit, cluster = thirds_data$id, type = "CR2")
+  eq <- as.data.frame(Wald_test(fit, constraints = constrain_equal(onset_terms),
+                                vcov = V, test = "HTZ"))
+  infer_cr2(fit, thirds_data, onset_terms) %>%
+    mutate(Outcome = o, Group = tercile_labels, Range = third_ranges$Range,
+           Onsets = third_ranges$Onsets, P_equal = eq$p_val, .before = 1)
+}))
+
+share_thirds %>%
+  select(Outcome, Group, Range, Onsets, Estimate, CI_lower, CI_upper, P_equal) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+### 7b. Public share alongside income, out-of-pocket reliance and fiscal capacity
+
+Income, out-of-pocket reliance and fiscal capacity are standardized
+(per standard deviation in the sample); the public share stays per 10
+points. Each enters with its main effect and its interaction with onset.
+The share coefficient is reported from a share-only model and from the
+adjusted model on the same sample, so any change is visible directly.
+
+```{r competing_moderators}
+context_vars <- c(income = "ln_gdp_pc_l2",
+                  oop    = "oop_share_l2",
+                  fiscal = "gge_gdp_l2")
+context_labels <- c(income = "Log GDP per capita",
+                    oop    = "Out-of-pocket share of current health expenditure",
+                    fiscal = "General government expenditure (% of GDP)")
+
+comp_data <- data_rq2 %>%
+  filter(if_all(all_of(unname(context_vars)), ~ !is.na(.x)))
+
+for (k in names(context_vars)) {
+  z <- as.numeric(scale(comp_data[[context_vars[k]]]))
+  comp_data[[paste0("z_", k)]] <- z
+  comp_data[[paste0("onset_x_", k)]] <- comp_data$contraction_onset * z
+}
+
+z_terms   <- paste0("z_", names(context_vars))
+int_terms <- paste0("onset_x_", names(context_vars))
+term_labels <- c(onset_x_mod = "Public financing share (per 10 points)",
+                 setNames(paste0(context_labels, " (per SD)"), int_terms))
+
+competing <- bind_rows(lapply(outcomes, function(o) {
+  y <- paste0("y_", o, "_h2")
+  base <- infer_cr2(fit_lp(comp_data, y, c(main_terms, controls)), comp_data, "onset_x_mod") %>%
+    mutate(Model = "Public share only")
+  adj  <- infer_cr2(fit_lp(comp_data, y, c(main_terms, z_terms, int_terms, controls)),
+                    comp_data, c("onset_x_mod", int_terms)) %>%
+    mutate(Model = "All characteristics")
+  bind_rows(base, adj) %>% mutate(Outcome = o, .before = 1)
+})) %>%
+  mutate(Characteristic = unname(term_labels[Term]))
+
+competing_info <- tibble(Observations = nrow(comp_data),
+                         Economies = n_distinct(comp_data$id),
+                         Onsets = sum(comp_data$contraction_onset))
+
+competing_info
+competing %>%
+  select(Outcome, Model, Characteristic, Estimate, CI_lower, CI_upper, P) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 8. Tables
+
+```{r tables}
+style_ft <- function(ft, notes) {
+  ft %>%
+    add_footer_lines(notes) %>%
+    theme_booktabs() %>%
+    font(fontname = "Arial", part = "all") %>%
+    fontsize(size = 9, part = "all") %>%
+    fontsize(size = 8, part = "footer") %>%
+    bold(part = "header") %>%
+    align(align = "center", part = "all") %>%
+    align(j = 1, align = "left", part = "body") %>%
+    align(align = "left", part = "footer") %>%
+    autofit() %>%
+    fit_to_width(max_width = 9.5)
+}
+
+common_note <- sprintf(paste(
+  "Common sample: %d economy-years from %d economies, including %d contraction onsets.",
+  "All models include economy and year fixed effects, the public financing share at t-2",
+  "(centered at 60%%, per 10 points) and the RQ1 controls. Estimates are in log points.",
+  "95%% CIs and p-values use economy-clustered CR2 standard errors with Satterthwaite",
+  "degrees of freedom."), N, G, n_onsets)
+
+# Table 3, Panel A
+table3_a <- interaction %>%
+  left_join(select(onset_60, Outcome, Horizon, O_est = Estimate, O_lo = CI_lower, O_hi = CI_upper),
+            by = c("Outcome", "Horizon")) %>%
+  transmute(
+    Outcome = unname(outcome_labels[Outcome]),
+    h = Horizon,
+    `Onset at 60% share` = format_est_ci(O_est, O_lo, O_hi),
+    `Interaction per 10 points` = format_est_ci(Estimate, CI_lower, CI_upper),
+    `p-value` = format_p(P),
+    `P75 vs P25 difference` = format_est_ci(IQR_estimate, IQR_lower, IQR_upper)
+  )
+
+# Table 3, Panel B
+table3_b <- joint_results %>%
+  transmute(
+    Outcome = unname(outcome_labels[Outcome]),
+    `Null hypothesis` = Hypothesis,
+    F = sprintf("%.2f", F),
+    df = sprintf("%d, %.1f", as.integer(DF1), DF2),
+    `p-value` = format_p(P),
+    `Holm p-value` = ifelse(is.na(P_Holm), "", format_p(P_Holm))
+  )
+
+ft_a <- style_ft(flextable(table3_a), c(
+  common_note,
+  "Interaction: change in the onset response per 10-point higher public financing share.",
+  sprintf(paste("P75 vs P25: difference in the onset response between the 75th (%.1f%%) and",
+                "25th (%.1f%%) percentiles of the share; interaction x %.2f."),
+          share_q["P75"], share_q["P25"], iqr_c10)))
+
+ft_b <- style_ft(flextable(table3_b), c(
+  "Wald tests on stacked horizon-specific regressions with CR2 covariance and HTZ small-sample correction.",
+  "Holm adjustment across the two outcomes for the test of no modification at any horizon."))
+
+# Robustness
+table_rob <- robustness %>%
+  mutate(Cell = format_est_ci(Estimate, CI_lower, CI_upper)) %>%
+  select(Specification, Observations, Onsets, Outcome, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  rename(GHE = ghe, OOP = oop) %>%
+  mutate(Specification = as.character(Specification))
+
+ft_rob <- style_ft(flextable(table_rob), c(
+  "Entries are h = 2 interaction coefficients per 10-point higher share, in log points, with 95% CIs.",
+  "Matched samples use identical observations for shares at t-2, t-3 and the three-year average.",
+  "Between and within components come from one model splitting the share into its economy mean and deviation."))
+
+# Share thirds
+table_thirds <- share_thirds %>%
+  mutate(Cell = format_est_ci(Estimate, CI_lower, CI_upper)) %>%
+  select(Group, Range, Onsets, Outcome, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  rename(`Third of public share at t-2` = Group, GHE = ghe, OOP = oop)
+
+p_thirds <- distinct(share_thirds, Outcome, P_equal)
+
+ft_thirds <- style_ft(flextable(table_thirds), c(
+  "Entries are h = 2 onset responses in log points with 95% CIs, by third of the public financing share at t-2.",
+  sprintf("Test of equal responses across thirds (CR2 Wald, HTZ): GHE p = %s; OOP p = %s.",
+          format_p(p_thirds$P_equal[p_thirds$Outcome == "ghe"]),
+          format_p(p_thirds$P_equal[p_thirds$Outcome == "oop"])),
+  "Same sample, fixed effects and controls as Table 3."))
+
+# Competing moderators
+table_comp <- competing %>%
+  mutate(Cell = sprintf("%s (p = %s)", format_est_ci(Estimate, CI_lower, CI_upper), format_p(P))) %>%
+  select(Model, Characteristic, Outcome, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  rename(`Onset interaction with` = Characteristic, GHE = ghe, OOP = oop)
+
+ft_comp <- style_ft(flextable(table_comp) %>% merge_v(j = 1), c(
+  sprintf("Sample: %d economy-years from %d economies, %d onsets, with all characteristics observed at t-2.",
+          competing_info$Observations, competing_info$Economies, competing_info$Onsets),
+  "Entries are h = 2 interaction coefficients in log points with 95% CIs. Each characteristic enters with its main effect and its interaction with onset.",
+  "Log GDP per capita, out-of-pocket share and general government expenditure (% of GDP) are standardized; the public share is per 10 percentage points."))
+
+section <- prop_section(page_size = page_size(orient = "landscape"),
+                        page_margins = page_mar(top = 0.7, bottom = 0.7, left = 0.7, right = 0.7))
+
+save_as_docx(
+  `Table 3. Panel A. Public financing and the spending response to contraction onset` = ft_a,
+  `Panel B. Joint tests of the interaction across horizons` = ft_b,
+  path = file.path(table_dir, "Table_3.docx"), pr_section = section
+)
+save_as_docx(`Supplementary table. Robustness of the RQ2 interaction at h = 2` = ft_rob,
+             path = file.path(table_dir, "Table_S_RQ2_robustness.docx"), pr_section = section)
+save_as_docx(
+  `Supplementary table. Onset responses by third of the public financing share` = ft_thirds,
+  `Supplementary table. Public financing share alongside other characteristics` = ft_comp,
+  path = file.path(table_dir, "Table_S_RQ2_heterogeneity.docx"), pr_section = section
+)
+
+write.csv(main_results,  file.path(table_dir, "RQ2_model_coefficients.csv"),   row.names = FALSE)
+write.csv(interaction,   file.path(table_dir, "RQ2_interaction.csv"),          row.names = FALSE)
+write.csv(joint_results, file.path(table_dir, "RQ2_joint_tests.csv"),          row.names = FALSE)
+write.csv(conditional,   file.path(table_dir, "RQ2_conditional.csv"),          row.names = FALSE)
+write.csv(robustness,    file.path(table_dir, "RQ2_robustness.csv"),           row.names = FALSE)
+write.csv(share_thirds,  file.path(table_dir, "RQ2_share_thirds.csv"),         row.names = FALSE)
+write.csv(competing,     file.path(table_dir, "RQ2_competing_moderators.csv"), row.names = FALSE)
+
+ft_a; ft_b; ft_rob; ft_thirds; ft_comp
+```
+
+## 9. Figures
+
+### Figure 4. Onset responses at the 25th, 50th and 75th percentiles of the share
+
+```{r figure4, fig.width=9.5, fig.height=4.3}
+level_labels <- sprintf("%s (%.0f%%)", names(share_q), share_q)
+
+plot_data <- conditional %>%
+  mutate(Panel = factor(Outcome, levels = outcomes,
+                        labels = c("A. Government health expenditure",
+                                   "B. Out-of-pocket expenditure")),
+         Level = factor(Contrast, levels = names(share_q), labels = level_labels))
+
+level_colors <- setNames(c("#9ECAE1", "#4292C6", "#08519C"), level_labels)
+dodge <- position_dodge(width = 0.35)
+
+figure4 <- ggplot(plot_data, aes(x = Horizon, y = Estimate, color = Level, group = Level)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(ymin = CI_lower, ymax = CI_upper), width = 0.12, linewidth = 0.6,
+                position = dodge) +
+  geom_line(linewidth = 0.8, position = dodge) +
+  geom_point(size = 2.4, position = dodge) +
+  facet_wrap(~ Panel, nrow = 1) +
+  scale_color_manual(values = level_colors, name = "Public financing share at t-2") +
+  scale_x_continuous(breaks = horizons) +
+  labs(x = "Years since contraction onset",
+       y = "Difference in cumulative change\nfrom t-1 (log points)",
+       caption = "Error bars: pointwise 95% CR2 confidence intervals.") +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom",
+        strip.text = element_text(face = "bold"),
+        panel.grid.minor = element_blank(),
+        plot.caption = element_text(hjust = 0, size = 9))
+
+figure4
+```
+
+### Supplementary figure. Robustness of the h = 2 interaction
+
+```{r figure_robustness, fig.width=9.5, fig.height=5.5}
+fig_rob <- robustness %>%
+  mutate(Outcome = factor(outcome_labels[Outcome], levels = outcome_labels),
+         Specification = factor(Specification, levels = rev(levels(Specification)))) %>%
+  ggplot(aes(x = Estimate, y = Specification)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_lower, xmax = CI_upper), width = 0.2, color = "grey30",
+                orientation = "y") +
+  geom_point(aes(shape = Specification == "Main specification (CR2)"), size = 2.4) +
+  scale_shape_manual(values = c(`TRUE` = 15, `FALSE` = 16), guide = "none") +
+  facet_wrap(~ Outcome, nrow = 1) +
+  labs(x = "h = 2 interaction per 10-point higher share (log points), 95% CI", y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank(), strip.text = element_text(face = "bold"))
+
+fig_rob
+```
+
+```{r save_figures}
+for (ext in c("png", "pdf")) {
+  ggsave(file.path(figure_dir, paste0("Figure_4.", ext)), figure4,
+         width = 9.5, height = 4.3, dpi = 600, bg = "white")
+  ggsave(file.path(figure_dir, paste0("Figure_S_RQ2_robustness.", ext)), fig_rob,
+         width = 9.5, height = 5.5, dpi = 600, bg = "white")
+}
+writeLines(capture.output(sessionInfo()), file.path(table_dir, "RQ2_sessionInfo.txt"))
+```

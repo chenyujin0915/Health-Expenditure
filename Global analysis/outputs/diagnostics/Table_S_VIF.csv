@@ -1,0 +1,13 @@
+"RQ","Variable","Within_variance_share","VIF","Condition_number"
+"RQ1","contraction_onset",0.66,1.01,1.17
+"RQ1","gdp_growth_l1",0.68,1.01,1.17
+"RQ1","aging_l1",0.02,1.02,1.17
+"RQ1","unemployment_l1",0.11,1.01,1.17
+"RQ1","urbanization_l1",0.01,1.01,1.17
+"RQ2","contraction_onset",0.65,1.17,1.52
+"RQ2","public_c10",0.07,1.03,1.52
+"RQ2","gdp_growth_l1",0.67,1.01,1.52
+"RQ2","aging_l1",0.02,1.03,1.52
+"RQ2","unemployment_l1",0.11,1.02,1.52
+"RQ2","urbanization_l1",0.01,1.03,1.52
+"RQ2","contraction_onset:public_c10",0.74,1.17,1.52

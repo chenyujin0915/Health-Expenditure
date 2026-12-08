@@ -1,0 +1,865 @@
+---
+title: "RQ1: Health spending responses to economic contractions"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Analysis plan
+
+RQ1 asks how real per capita government health expenditure (GHE),
+out-of-pocket expenditure (OOP) and their log ratio change after a
+contraction onset, relative to eligible comparison years, at h = 0, 1, 2.
+
+The evidence is built in six steps, each answering a question a reader
+will ask:
+
+1. **Is there a response, and how large?** Panel local projections with
+   economy and year fixed effects; economy-clustered CR2 errors with
+   Satterthwaite degrees of freedom; joint tests across horizons with
+   Holm adjustment across the three outcomes (Table 2, Panels A and B;
+   Figure 3). Estimates are also shown as percentage changes and against
+   the comparison-year mean, so their size can be read directly.
+2. **Does the response scale with the depth of the contraction?**
+   Dose-response models using contraction depth in percentage points
+   (Table 2, Panel C).
+3. **Is health deprioritized within the government budget?** The GHE
+   response is split exactly into the response of real general
+   government expenditure per capita (budget size) and of the health
+   share of government expenditure (budget priority) (Table 2, Panel D).
+4. **Is it robust?** Alternative inference (two-way clustering,
+   Driscoll-Kraay) and alternative samples and definitions
+   (Supplementary table and figure). Placebo pre-trend tests are in
+   `diagnostic_analysis_revised.Rmd`.
+5. **Does spending recover later?** Horizons extended to h = 3 and h = 4
+   on a common sample of anchor years up to 2019, with a test of whether
+   the gap narrows between h = 2 and h = 4 (Supplementary table and
+   figure).
+6. **Does the response differ by economic and financing context?**
+   Responses at h = 2 by third of income, reliance on out-of-pocket
+   payments and fiscal capacity, each measured at t-2 (Supplementary
+   table and figure). The public financing share is the subject of RQ2.
+
+With 157 economy clusters, CR2 with Satterthwaite degrees of freedom is
+adequate, so the wild cluster bootstrap used for the 19-economy panel is
+not repeated.
+
+### Variables added to the cleaned panel
+
+* `GDP.PC`: GDP per capita, constant 2015 US$ (WDI `NY.GDP.PCAP.KD`).
+* `GHE.GDP.P`: government health expenditure, % of GDP
+  (WDI `SH.XPD.GHED.GD.ZS`).
+* `GHE.GGE.P`: government health expenditure, % of general government
+  expenditure (WDI `SH.XPD.GHED.GE.ZS`).
+
+General government expenditure as % of GDP is derived as
+100 x `GHE.GDP.P` / `GHE.GGE.P`.
+
+## 0. Settings
+
+```{r settings}
+input_rds <- "analysis_data_WDI_health_panel_2000_2023_157_economies.rds"
+
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(clubSandwich)
+library(sandwich)
+library(flextable)
+library(officer)
+
+alpha    <- 0.05
+horizons <- 0:2
+outcomes <- c("ghe", "oop", "ratio")
+controls <- c("gdp_growth_l1", "aging_l1", "unemployment_l1", "urbanization_l1")
+term     <- "contraction_onset"
+
+outcome_labels <- c(
+  ghe   = "Government health expenditure",
+  oop   = "Out-of-pocket expenditure",
+  ratio = "GHE/OOP log ratio"
+)
+outcome_short <- c(ghe = "GHE", oop = "OOP", ratio = "Ratio")
+
+table_dir  <- "outputs/tables"
+figure_dir <- "outputs/figures"
+dir.create(table_dir,  recursive = TRUE, showWarnings = FALSE)
+dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## 1. Analytical sample and derived variables
+
+The main sample uses the same observations at every horizon and excludes
+outcome windows that cross a documented data break.
+
+Derived here:
+
+* **Context characteristics at t-2**, before the spending baseline at
+  t-1: GDP per capita, the out-of-pocket share of current health
+  expenditure, and general government expenditure as % of GDP.
+* **Budget decomposition outcomes.** Since GHE = (GHE / GGE) x GGE,
+  log GHE = log(health share of GGE) + log(real GGE per capita), up to a
+  constant. `y_prio_h*` is the cumulative change in the log health share
+  (budget priority) and `y_budget_h*` the cumulative change in log real
+  general government expenditure per capita (budget size), both from
+  t-1 to t+h. They sum to `y_ghe_h*` by construction.
+
+```{r sample}
+analysis_data <- readRDS(input_rds) %>%
+  mutate(contraction_onset = as.integer(contraction_onset))
+
+stopifnot(
+  all(c("GDP.PC", "GHE.GDP.P", "GHE.GGE.P") %in% names(analysis_data)),
+  all(analysis_data$GDP.PC > 0, na.rm = TRUE),
+  all(analysis_data$GHE.GDP.P > 0, na.rm = TRUE),
+  all(analysis_data$GHE.GGE.P > 0 & analysis_data$GHE.GGE.P <= 100, na.rm = TRUE)
+)
+
+analysis_data <- analysis_data %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    # Context characteristics at t-2
+    gdp_pc_l2    = lag(GDP.PC, 2),
+    oop_share_l2 = lag(100 * OOP.PC / HEX.PC, 2),
+    gge_gdp_l2   = lag(100 * GHE.GDP.P / GHE.GGE.P, 2),
+
+    # Budget decomposition (log points, t-1 to t+h)
+    health_share_l1 = lag(GHE.GGE.P),
+    ln_prio = log(GHE.GGE.P),
+    ln_gge  = ln_ghe - ln_prio,
+    y_prio_h0   = 100 * (ln_prio - lag(ln_prio)),
+    y_prio_h1   = 100 * (lead(ln_prio, 1) - lag(ln_prio)),
+    y_prio_h2   = 100 * (lead(ln_prio, 2) - lag(ln_prio)),
+    y_budget_h0 = 100 * (ln_gge - lag(ln_gge)),
+    y_budget_h1 = 100 * (lead(ln_gge, 1) - lag(ln_gge)),
+    y_budget_h2 = 100 * (lead(ln_gge, 2) - lag(ln_gge))
+  ) %>%
+  ungroup()
+
+data_rq1 <- analysis_data %>% filter(rq1_main) %>% arrange(id, year)
+
+outcome_vars <- as.vector(outer(outcomes, horizons, function(o, h) paste0("y_", o, "_h", h)))
+stopifnot(
+  !anyDuplicated(data_rq1[c("id", "year")]),
+  all(complete.cases(data_rq1[c(term, controls, outcome_vars)])),
+  all(data_rq1$contraction_onset %in% 0:1)
+)
+
+N <- nrow(data_rq1)
+G <- n_distinct(data_rq1$id)
+n_onsets <- sum(data_rq1$contraction_onset)
+
+if (G == 157) stopifnot(N == 2505, n_onsets == 459)
+
+tibble(Observations = N, Economies = G, Onsets = n_onsets,
+       Comparison_years = N - n_onsets,
+       Anchor_years = paste(range(data_rq1$year), collapse = "-"))
+
+# Missing values in the added variables within the main sample
+data_rq1 %>%
+  summarise(across(c(gdp_pc_l2, oop_share_l2, gge_gdp_l2,
+                     y_prio_h0, y_prio_h1, y_prio_h2), ~ sum(is.na(.x))))
+```
+
+## 2. Estimation and inference functions
+
+```{r functions}
+# Panel local projection with economy and year fixed effects.
+# `check` lists the coefficients that must be estimable.
+fit_lp <- function(d, y, terms, check = terms) {
+  fit <- lm(reformulate(c(terms, "factor(id)", "factor(year)"), response = y),
+            data = d, na.action = na.fail)
+  stopifnot(nobs(fit) == nrow(d), !anyNA(coef(fit)[check]))
+  fit
+}
+
+# CR2 inference with Satterthwaite df; sim_k sets the Bonferroni family size
+infer_cr2 <- function(fit, d, coefs, sim_k = 1) {
+  V  <- vcovCR(fit, cluster = d$id, type = "CR2")
+  ct <- as.data.frame(coef_test(fit, vcov = V, test = "Satterthwaite", coefs = coefs))
+  ct <- ct[match(coefs, ct$Coef), ]
+  tibble(
+    Term      = coefs,
+    Estimate  = ct$beta,
+    SE        = ct$SE,
+    DF        = ct$df_Satt,
+    CI_lower  = ct$beta - qt(1 - alpha / 2, ct$df_Satt) * ct$SE,
+    CI_upper  = ct$beta + qt(1 - alpha / 2, ct$df_Satt) * ct$SE,
+    Sim_lower = ct$beta - qt(1 - alpha / (2 * sim_k), ct$df_Satt) * ct$SE,
+    Sim_upper = ct$beta + qt(1 - alpha / (2 * sim_k), ct$df_Satt) * ct$SE,
+    P         = ct$p_Satt
+  )
+}
+
+# Alternative inference: two-way clustering or Driscoll-Kraay
+infer_alt <- function(fit, d, coef_name, type = c("twoway", "dk")) {
+  type <- match.arg(type)
+  if (type == "twoway") {
+    V  <- vcovCL(fit, cluster = as.data.frame(d[c("id", "year")]), type = "HC1", multi0 = FALSE)
+    df <- min(n_distinct(d$id), n_distinct(d$year)) - 1
+  } else {
+    V  <- vcovPL(fit, cluster = d$id, order.by = d$year, lag = 2, adjust = TRUE)
+    df <- n_distinct(d$year) - 1
+  }
+  b  <- unname(coef(fit)[coef_name])
+  se <- sqrt(V[coef_name, coef_name])
+  tibble(Term = coef_name, Estimate = b, SE = se, DF = df,
+         CI_lower = b - qt(1 - alpha / 2, df) * se,
+         CI_upper = b + qt(1 - alpha / 2, df) * se,
+         P = 2 * pt(-abs(b / se), df))
+}
+
+# Log points to percentage change
+pct <- function(b) 100 * (exp(b / 100) - 1)
+
+format_p   <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+format_ci  <- function(lo, hi) sprintf("[%.2f, %.2f]", lo, hi)
+format_est_ci <- function(b, lo, hi) sprintf("%.2f %s", b, format_ci(lo, hi))
+format_num <- function(x, digits) formatC(x, format = "f", digits = digits, big.mark = ",")
+```
+
+## 3. Main local projections (Table 2, Panel A)
+
+The comparison mean is the unadjusted average cumulative change among
+comparison years. Read alongside the estimate, it shows how much of the
+usual spending growth is lost after an onset.
+
+```{r main_models}
+grid <- expand.grid(Outcome = outcomes, Horizon = horizons, stringsAsFactors = FALSE)
+
+main_results <- bind_rows(lapply(seq_len(nrow(grid)), function(k) {
+  o <- grid$Outcome[k]; h <- grid$Horizon[k]
+  y <- paste0("y_", o, "_h", h)
+  fit <- fit_lp(data_rq1, y, c(term, controls))
+  bind_cols(
+    tibble(Outcome = o, Horizon = h,
+           Comparison_mean = mean(data_rq1[[y]][data_rq1$contraction_onset == 0])),
+    infer_cr2(fit, data_rq1, term, sim_k = length(horizons))
+  )
+})) %>%
+  mutate(Percent = pct(Estimate)) %>%
+  arrange(match(Outcome, outcomes), Horizon)
+
+# The ratio response must equal the GHE minus OOP response
+chk <- main_results %>% select(Outcome, Horizon, Estimate) %>%
+  pivot_wider(names_from = Outcome, values_from = Estimate)
+stopifnot(max(abs(chk$ratio - (chk$ghe - chk$oop))) < 1e-7)
+
+main_results %>%
+  select(Outcome, Horizon, Comparison_mean, Estimate, SE, CI_lower, CI_upper, P, Percent) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 4. Joint tests across horizons (Table 2, Panel B)
+
+The three horizons are stacked with horizon-specific coefficients and
+fixed effects, so the CR2 covariance captures dependence between horizons
+within economies. Holm adjustment is applied to the test of no response
+across the three outcomes.
+
+```{r joint_tests}
+X <- model.matrix(reformulate(c(term, controls, "factor(id)", "factor(year)")),
+                  data = data_rq1)
+X_names <- make.names(colnames(X), unique = TRUE)
+target_col <- match(term, colnames(X))
+
+X_stack <- kronecker(diag(length(horizons)), X)
+colnames(X_stack) <- unlist(lapply(horizons, function(h) paste0("h", h, "__", X_names)))
+stack_cluster <- rep(data_rq1$id, times = length(horizons))
+
+joint_results <- bind_rows(lapply(outcomes, function(o) {
+  Y <- as.vector(as.matrix(data_rq1[paste0("y_", o, "_h", horizons)]))
+  stacked <- lm(Y ~ 0 + ., data = data.frame(Y = Y, X_stack, check.names = FALSE))
+  stopifnot(stacked$rank == ncol(X_stack))
+  V <- vcovCR(stacked, cluster = stack_cluster, type = "CR2")
+
+  # Stacked coefficients must reproduce the horizon-by-horizon estimates
+  idx <- match(paste0("h", horizons, "__", X_names[target_col]), names(coef(stacked)))
+  stopifnot(max(abs(coef(stacked)[idx] -
+                      main_results$Estimate[main_results$Outcome == o])) < 1e-6)
+
+  C_zero <- matrix(0, length(horizons), length(coef(stacked)))
+  C_zero[cbind(seq_along(horizons), idx)] <- 1
+  C_equal <- rbind(C_zero[2, ] - C_zero[1, ], C_zero[3, ] - C_zero[1, ])
+
+  bind_rows(lapply(list(`No response at any horizon` = C_zero,
+                        `Equal response across horizons` = C_equal), function(C) {
+    wt <- as.data.frame(Wald_test(stacked, constraints = C, vcov = V,
+                                  null_constant = rep(0, nrow(C)), test = "HTZ"))
+    tibble(F = wt$Fstat, DF1 = wt$df_num, DF2 = wt$df_denom, P = wt$p_val)
+  }), .id = "Hypothesis") %>%
+    mutate(Outcome = o, .before = 1)
+})) %>%
+  group_by(Hypothesis) %>%
+  mutate(P_Holm = if (first(Hypothesis) == "No response at any horizon")
+                    p.adjust(P, method = "holm") else NA_real_) %>%
+  ungroup()
+
+joint_results %>% mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 5. Dose-response (Table 2, Panel C)
+
+`contraction_depth` is the fall in real GDP per capita in percentage
+points at onset and 0 in comparison years. A response that grows with
+depth is harder to attribute to coincidental timing.
+
+```{r dose_response}
+dose_results <- bind_rows(lapply(seq_len(nrow(grid)), function(k) {
+  o <- grid$Outcome[k]; h <- grid$Horizon[k]
+  fit <- fit_lp(data_rq1, paste0("y_", o, "_h", h), c("contraction_depth", controls))
+  bind_cols(tibble(Outcome = o, Horizon = h),
+            infer_cr2(fit, data_rq1, "contraction_depth"))
+})) %>%
+  arrange(match(Outcome, outcomes), Horizon)
+
+dose_results %>%
+  select(Outcome, Horizon, Estimate, SE, CI_lower, CI_upper, P) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 6. Budget size and budget priority (Table 2, Panel D)
+
+The GHE response is decomposed into the response of real general
+government expenditure per capita (budget size) and of the health share
+of government expenditure (budget priority). A negative priority
+component means health lost ground within the budget; a priority
+component near zero means GHE fell in step with the overall budget. All
+three components are estimated on the same sample with the same model,
+so the two components sum exactly to the GHE response.
+
+```{r budget_decomposition}
+components <- c("ghe", "budget", "prio")
+component_labels <- c(
+  ghe    = "Government health expenditure",
+  budget = "General government expenditure (budget size)",
+  prio   = "Health share of government expenditure (budget priority)"
+)
+
+budget_vars <- as.vector(outer(c("y_budget", "y_prio"), horizons,
+                               function(o, h) paste0(o, "_h", h)))
+budget_data <- data_rq1 %>% filter(if_all(all_of(budget_vars), ~ !is.na(.x)))
+
+# Identity holds observation by observation
+for (h in horizons) {
+  stopifnot(max(abs(budget_data[[paste0("y_ghe_h", h)]] -
+                    budget_data[[paste0("y_budget_h", h)]] -
+                    budget_data[[paste0("y_prio_h", h)]])) < 1e-8)
+}
+
+budget_grid <- expand.grid(Component = components, Horizon = horizons, stringsAsFactors = FALSE)
+
+budget_results <- bind_rows(lapply(seq_len(nrow(budget_grid)), function(k) {
+  b <- budget_grid$Component[k]; h <- budget_grid$Horizon[k]
+  y <- paste0("y_", b, "_h", h)
+  fit <- fit_lp(budget_data, y, c(term, controls))
+  bind_cols(
+    tibble(Component = b, Horizon = h,
+           Comparison_mean = mean(budget_data[[y]][budget_data$contraction_onset == 0])),
+    infer_cr2(fit, budget_data, term)
+  )
+})) %>%
+  arrange(match(Component, components), Horizon)
+
+# Components must sum to the GHE response
+chk_b <- budget_results %>% select(Component, Horizon, Estimate) %>%
+  pivot_wider(names_from = Component, values_from = Estimate)
+stopifnot(max(abs(chk_b$ghe - (chk_b$budget + chk_b$prio))) < 1e-7)
+
+budget_info <- tibble(
+  Observations = nrow(budget_data),
+  Economies    = n_distinct(budget_data$id),
+  Onsets       = sum(budget_data$contraction_onset),
+  Median_health_share_t1 = median(budget_data$health_share_l1)
+)
+
+budget_info
+budget_results %>%
+  select(Component, Horizon, Comparison_mean, Estimate, CI_lower, CI_upper, P) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 7. Robustness at h = 2
+
+Each row changes one element of the main specification.
+
+```{r robustness}
+strict_sample <- data_rq1 %>%
+  filter(!is.na(contraction_m1)) %>%
+  mutate(contraction_onset = contraction_m1)
+
+rob_specs <- list(
+  list(label = "Main specification (CR2)",           d = data_rq1, x = c(term, controls), inf = "cr2"),
+  list(label = "Two-way clustering (economy, year)", d = data_rq1, x = c(term, controls), inf = "twoway"),
+  list(label = "Driscoll-Kraay (2 lags)",            d = data_rq1, x = c(term, controls), inf = "dk"),
+  list(label = "No control variables",               d = data_rq1, x = term,              inf = "cr2"),
+  list(label = "Excluding extreme annual changes",
+       d = filter(analysis_data, rq1_main, rq1_no_extreme), x = c(term, controls), inf = "cr2"),
+  list(label = "Anchor years to 2017 (pre-pandemic)",
+       d = filter(analysis_data, rq1_pre_covid),            x = c(term, controls), inf = "cr2"),
+  list(label = "Onset defined as growth below -1%",
+       d = strict_sample,                                    x = c(term, controls), inf = "cr2"),
+  list(label = "Clean comparison years",
+       d = filter(analysis_data, rq1_clean_ctrl),           x = c(term, controls), inf = "cr2")
+)
+
+robustness <- bind_rows(lapply(rob_specs, function(s) {
+  bind_rows(lapply(outcomes, function(o) {
+    fit <- fit_lp(s$d, paste0("y_", o, "_h2"), s$x)
+    res <- if (s$inf == "cr2") infer_cr2(fit, s$d, term) else infer_alt(fit, s$d, term, s$inf)
+    bind_cols(tibble(Specification = s$label, Outcome = o,
+                     Observations = nrow(s$d), Onsets = sum(s$d$contraction_onset)),
+              select(res, Estimate, SE, CI_lower, CI_upper, P))
+  }))
+})) %>%
+  mutate(Specification = factor(Specification, levels = sapply(rob_specs, `[[`, "label")))
+
+robustness %>% mutate(across(where(is.double), ~ round(.x, 3))) %>% print(n = Inf)
+```
+
+## 8. Extended horizons: does spending recover?
+
+Outcomes are extended to h = 3 and h = 4. All five horizons use one
+common sample, so the anchor year must be 2019 or earlier and the window
+from t-1 to t+4 must not cross a documented data break. This drops
+COVID-19 onsets. The rebound test regresses the change between h = 2 and
+h = 4 on onset: a positive coefficient means the gap is closing. Later
+contractions within the window are not excluded, so persistence can
+partly reflect repeated downturns.
+
+```{r extended_horizons}
+ext_horizons <- 0:4
+
+ext_data <- analysis_data %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    y_ghe_h3   = 100 * (lead(ln_ghe, 3) - lag(ln_ghe)),
+    y_ghe_h4   = 100 * (lead(ln_ghe, 4) - lag(ln_ghe)),
+    y_oop_h3   = 100 * (lead(ln_oop, 3) - lag(ln_oop)),
+    y_oop_h4   = 100 * (lead(ln_oop, 4) - lag(ln_oop)),
+    y_ratio_h3 = y_ghe_h3 - y_oop_h3,
+    y_ratio_h4 = y_ghe_h4 - y_oop_h4,
+    doc_break_h4 = doc_break_h2 |
+      coalesce(lead(doc_break, 3), FALSE) |
+      coalesce(lead(doc_break, 4), FALSE)
+  ) %>%
+  ungroup() %>%
+  filter(rq1_h2, !doc_break_h4) %>%
+  filter(if_all(c(y_ghe_h3, y_ghe_h4, y_oop_h3, y_oop_h4), ~ !is.na(.x))) %>%
+  mutate(rebound_ghe   = y_ghe_h4 - y_ghe_h2,
+         rebound_oop   = y_oop_h4 - y_oop_h2,
+         rebound_ratio = y_ratio_h4 - y_ratio_h2) %>%
+  arrange(id, year)
+
+if (G == 157) stopifnot(nrow(ext_data) == 2363, sum(ext_data$contraction_onset) == 348)
+
+ext_grid <- expand.grid(Outcome = outcomes, Horizon = ext_horizons, stringsAsFactors = FALSE)
+
+ext_results <- bind_rows(lapply(seq_len(nrow(ext_grid)), function(k) {
+  o <- ext_grid$Outcome[k]; h <- ext_grid$Horizon[k]
+  fit <- fit_lp(ext_data, paste0("y_", o, "_h", h), c(term, controls))
+  infer_cr2(fit, ext_data, term) %>% mutate(Outcome = o, Horizon = h, .before = 1)
+})) %>%
+  arrange(match(Outcome, outcomes), Horizon)
+
+rebound <- bind_rows(lapply(outcomes, function(o) {
+  fit <- fit_lp(ext_data, paste0("rebound_", o), c(term, controls))
+  infer_cr2(fit, ext_data, term) %>% mutate(Outcome = o, .before = 1)
+}))
+
+ext_info <- tibble(Observations = nrow(ext_data),
+                   Economies = n_distinct(ext_data$id),
+                   Onsets = sum(ext_data$contraction_onset),
+                   Anchor_years = paste(range(ext_data$year), collapse = "-"))
+
+ext_info
+ext_results %>% select(Outcome, Horizon, Estimate, CI_lower, CI_upper, P) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+rebound %>% select(Outcome, Estimate, CI_lower, CI_upper, P) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+```
+
+## 9. Heterogeneity by economic and financing context at h = 2
+
+Each characteristic is measured at t-2 and split into thirds of its
+distribution. All three characteristics use one common sample (anchor
+years with all three observed), so the subgroup results are comparable.
+One model per characteristic and outcome includes separate onset
+indicators for each third and main effects for the thirds, plus the
+usual fixed effects and controls. A CR2 Wald test (HTZ) asks whether the
+three onset responses are equal.
+
+Why these characteristics:
+
+* **Income** (GDP per capita) is the most basic marker of the resources
+  available to absorb a shock.
+* **Reliance on out-of-pocket payments** indicates how far households,
+  rather than pooled funds, carry health costs.
+* **Fiscal capacity** (general government expenditure as % of GDP)
+  indicates room for government to protect health budgets when revenues
+  fall.
+
+The three are correlated with each other and with the public financing
+share; subgroup differences therefore describe where responses differ,
+not which characteristic causes the difference. RQ2 separates them.
+
+```{r heterogeneity}
+tercile_labels <- c("Lowest third", "Middle third", "Highest third")
+
+context_dims <- tribble(
+  ~var,           ~label,                                               ~digits,
+  "gdp_pc_l2",    "GDP per capita (constant 2015 US$)",                 0,
+  "oop_share_l2", "Out-of-pocket share of current health expenditure (%)", 1,
+  "gge_gdp_l2",   "General government expenditure (% of GDP)",          1
+)
+
+het_data <- data_rq1 %>% filter(if_all(all_of(context_dims$var), ~ !is.na(.x)))
+
+het_info <- tibble(Observations = nrow(het_data),
+                   Economies = n_distinct(het_data$id),
+                   Onsets = sum(het_data$contraction_onset))
+
+subgroup_fit <- function(k) {
+  v <- context_dims$var[k]
+  cuts <- quantile(het_data[[v]], c(0, 1/3, 2/3, 1))
+  d <- het_data %>%
+    mutate(third = cut(.data[[v]], cuts, labels = tercile_labels, include.lowest = TRUE),
+           grp_T2 = as.integer(third == tercile_labels[2]),
+           grp_T3 = as.integer(third == tercile_labels[3]),
+           onset_T1 = contraction_onset * (third == tercile_labels[1]),
+           onset_T2 = contraction_onset * grp_T2,
+           onset_T3 = contraction_onset * grp_T3)
+  onset_terms <- c("onset_T1", "onset_T2", "onset_T3")
+
+  ranges <- d %>% group_by(third) %>%
+    summarise(Range = paste(format_num(min(.data[[v]]), context_dims$digits[k]), "to",
+                            format_num(max(.data[[v]]), context_dims$digits[k])),
+              Onsets = sum(contraction_onset), .groups = "drop")
+
+  bind_rows(lapply(outcomes, function(o) {
+    fit <- fit_lp(d, paste0("y_", o, "_h2"),
+                  c(onset_terms, "grp_T2", "grp_T3", controls), check = onset_terms)
+    V  <- vcovCR(fit, cluster = d$id, type = "CR2")
+    eq <- as.data.frame(Wald_test(fit, constraints = constrain_equal(onset_terms),
+                                  vcov = V, test = "HTZ"))
+    infer_cr2(fit, d, onset_terms) %>%
+      mutate(Characteristic = context_dims$label[k],
+             Outcome = o,
+             Group = tercile_labels,
+             Range = ranges$Range,
+             Onsets = ranges$Onsets,
+             P_equal = eq$p_val, .before = 1)
+  }))
+}
+
+heterogeneity <- bind_rows(lapply(seq_len(nrow(context_dims)), subgroup_fit)) %>%
+  mutate(Characteristic = factor(Characteristic, levels = context_dims$label))
+
+het_info
+heterogeneity %>%
+  select(Characteristic, Outcome, Group, Range, Onsets, Estimate, CI_lower, CI_upper, P_equal) %>%
+  mutate(across(where(is.double), ~ round(.x, 3))) %>%
+  print(n = Inf)
+```
+
+## 10. Tables
+
+```{r tables}
+style_ft <- function(ft, notes) {
+  ft %>%
+    add_footer_lines(notes) %>%
+    theme_booktabs() %>%
+    font(fontname = "Arial", part = "all") %>%
+    fontsize(size = 9, part = "all") %>%
+    fontsize(size = 8, part = "footer") %>%
+    bold(part = "header") %>%
+    align(align = "center", part = "all") %>%
+    align(j = 1, align = "left", part = "body") %>%
+    align(align = "left", part = "footer") %>%
+    autofit() %>%
+    fit_to_width(max_width = 9.5)
+}
+
+common_note <- sprintf(paste(
+  "Common sample: %d economy-years from %d economies, including %d contraction onsets.",
+  "All models include economy and year fixed effects and one-year lags of real GDP per capita",
+  "growth, population ageing, unemployment and urbanization. Estimates are in log points.",
+  "95%% CIs and p-values use economy-clustered CR2 standard errors with Satterthwaite degrees",
+  "of freedom."), N, G, n_onsets)
+
+# Table 2, Panel A
+table2_a <- main_results %>%
+  transmute(
+    Outcome = unname(outcome_labels[Outcome]),
+    h = Horizon,
+    `Comparison mean` = sprintf("%.1f", Comparison_mean),
+    Estimate = sprintf("%.2f", Estimate),
+    `95% CI` = format_ci(CI_lower, CI_upper),
+    `p-value` = format_p(P),
+    `% change` = sprintf("%.1f", Percent)
+  )
+
+# Table 2, Panel B
+table2_b <- joint_results %>%
+  transmute(
+    Outcome = unname(outcome_labels[Outcome]),
+    `Null hypothesis` = Hypothesis,
+    F = sprintf("%.2f", F),
+    df = sprintf("%d, %.1f", as.integer(DF1), DF2),
+    `p-value` = format_p(P),
+    `Holm p-value` = ifelse(is.na(P_Holm), "", format_p(P_Holm))
+  )
+
+# Table 2, Panel C
+table2_c <- dose_results %>%
+  transmute(
+    Outcome = unname(outcome_labels[Outcome]),
+    h = Horizon,
+    `Estimate per 1-point deeper fall` = sprintf("%.2f", Estimate),
+    `95% CI` = format_ci(CI_lower, CI_upper),
+    `p-value` = format_p(P)
+  )
+
+# Table 2, Panel D
+table2_d <- budget_results %>%
+  transmute(
+    Component = unname(component_labels[Component]),
+    h = Horizon,
+    `Comparison mean` = sprintf("%.1f", Comparison_mean),
+    Estimate = sprintf("%.2f", Estimate),
+    `95% CI` = format_ci(CI_lower, CI_upper),
+    `p-value` = format_p(P)
+  )
+
+ft_a <- style_ft(flextable(table2_a), c(common_note,
+  "Comparison mean: unadjusted mean cumulative change in comparison years. % change = 100 x (exp(estimate/100) - 1)."))
+ft_b <- style_ft(flextable(table2_b), c(
+  "Wald tests on stacked horizon-specific regressions with CR2 covariance and HTZ small-sample correction.",
+  "Holm adjustment across the three outcomes for the test of no response at any horizon."))
+ft_c <- style_ft(flextable(table2_c), c(
+  "Contraction depth: fall in real GDP per capita growth at onset in percentage points; 0 in comparison years.",
+  "Same sample, fixed effects, controls and inference as Panel A."))
+ft_d <- style_ft(flextable(table2_d) %>% merge_v(j = 1), c(
+  sprintf("Sample: %d economy-years from %d economies, %d onsets, with the health share of government expenditure observed from t-1 to t+2.",
+          budget_info$Observations, budget_info$Economies, budget_info$Onsets),
+  "Budget size: real general government expenditure per capita. Budget priority: government health expenditure as a share of general government expenditure.",
+  "The two components sum exactly to the GHE response. Same fixed effects, controls and inference as Panel A.",
+  sprintf("Median health share of government expenditure at t-1: %.1f%%; a change of b log points in the share is about %.2f x b percentage points at the median.",
+          budget_info$Median_health_share_t1, budget_info$Median_health_share_t1 / 100)))
+
+# Robustness
+table_rob <- robustness %>%
+  mutate(Cell = format_est_ci(Estimate, CI_lower, CI_upper)) %>%
+  select(Specification, Observations, Onsets, Outcome, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  rename(GHE = ghe, OOP = oop, `GHE/OOP ratio` = ratio) %>%
+  mutate(Specification = as.character(Specification))
+
+ft_rob <- style_ft(flextable(table_rob), c(
+  "Entries are h = 2 contraction coefficients in log points with 95% CIs.",
+  "Two-way clustering uses the smaller cluster count minus one as reference df; Driscoll-Kraay uses a Bartlett kernel with two annual lags and years minus one df.",
+  "Placebo pre-trend tests are reported separately."))
+
+# Extended horizons
+table_ext <- ext_results %>%
+  mutate(Cell = format_est_ci(Estimate, CI_lower, CI_upper)) %>%
+  select(Outcome, Horizon, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  transmute(h = as.character(Horizon), GHE = ghe, OOP = oop, `GHE/OOP ratio` = ratio) %>%
+  bind_rows(
+    rebound %>%
+      mutate(Cell = sprintf("%s (p = %s)", format_est_ci(Estimate, CI_lower, CI_upper), format_p(P))) %>%
+      select(Outcome, Cell) %>%
+      pivot_wider(names_from = Outcome, values_from = Cell) %>%
+      transmute(h = "Change from h = 2 to h = 4", GHE = ghe, OOP = oop, `GHE/OOP ratio` = ratio)
+  )
+
+ft_ext <- style_ft(flextable(table_ext), c(
+  sprintf(paste("Common sample for all horizons: %d economy-years from %d economies, %d onsets,",
+                "anchor years %s. Windows crossing a documented data break are excluded."),
+          ext_info$Observations, ext_info$Economies, ext_info$Onsets, ext_info$Anchor_years),
+  "Entries are contraction coefficients in log points with 95% CR2 CIs.",
+  "Change from h = 2 to h = 4: a positive value means the gap narrows after h = 2.",
+  "COVID-19 onsets are excluded because h = 4 is not yet observed for them."))
+
+# Heterogeneity
+table_het <- heterogeneity %>%
+  mutate(Cell = format_est_ci(Estimate, CI_lower, CI_upper),
+         Characteristic = as.character(Characteristic)) %>%
+  select(Characteristic, Group, Range, Onsets, Outcome, Cell) %>%
+  pivot_wider(names_from = Outcome, values_from = Cell) %>%
+  rename(`Characteristic at t-2` = Characteristic, Third = Group,
+         GHE = ghe, OOP = oop, `GHE/OOP ratio` = ratio)
+
+het_tests <- heterogeneity %>%
+  distinct(Characteristic, Outcome, P_equal) %>%
+  mutate(text = sprintf("%s p = %s", outcome_short[Outcome], format_p(P_equal))) %>%
+  group_by(Characteristic) %>%
+  summarise(text = paste(text, collapse = ", "), .groups = "drop")
+
+ft_het <- style_ft(flextable(table_het) %>% merge_v(j = 1), c(
+  sprintf("Common sample: %d economy-years from %d economies, %d onsets, with all three characteristics observed at t-2.",
+          het_info$Observations, het_info$Economies, het_info$Onsets),
+  "Entries are h = 2 onset responses in log points with 95% CIs, by third of each characteristic.",
+  "One model per characteristic and outcome, with onset indicators for each third and main effects for the thirds.",
+  paste0("Tests of equal responses across thirds (CR2 Wald, HTZ): ",
+         paste(paste0(het_tests$Characteristic, ": ", het_tests$text), collapse = "; "), ".")))
+
+section <- prop_section(page_size = page_size(orient = "landscape"),
+                        page_margins = page_mar(top = 0.7, bottom = 0.7, left = 0.7, right = 0.7))
+
+save_as_docx(
+  `Table 2. Panel A. Health spending responses after contraction onset` = ft_a,
+  `Panel B. Joint tests across horizons` = ft_b,
+  `Panel C. Dose-response by contraction depth` = ft_c,
+  `Panel D. Budget size and budget priority` = ft_d,
+  path = file.path(table_dir, "Table_2.docx"), pr_section = section
+)
+save_as_docx(`Supplementary table. Robustness of RQ1 estimates at h = 2` = ft_rob,
+             path = file.path(table_dir, "Table_S_RQ1_robustness.docx"), pr_section = section)
+save_as_docx(`Supplementary table. Responses up to four years after onset` = ft_ext,
+             path = file.path(table_dir, "Table_S_RQ1_extended_horizons.docx"), pr_section = section)
+save_as_docx(`Supplementary table. Responses at h = 2 by economic and financing context` = ft_het,
+             path = file.path(table_dir, "Table_S_RQ1_heterogeneity.docx"), pr_section = section)
+
+write.csv(main_results,   file.path(table_dir, "RQ1_main_estimates.csv"),       row.names = FALSE)
+write.csv(joint_results,  file.path(table_dir, "RQ1_joint_tests.csv"),          row.names = FALSE)
+write.csv(dose_results,   file.path(table_dir, "RQ1_dose_response.csv"),        row.names = FALSE)
+write.csv(budget_results, file.path(table_dir, "RQ1_budget_decomposition.csv"), row.names = FALSE)
+write.csv(robustness,     file.path(table_dir, "RQ1_robustness.csv"),           row.names = FALSE)
+write.csv(ext_results,    file.path(table_dir, "RQ1_extended_horizons.csv"),    row.names = FALSE)
+write.csv(rebound,        file.path(table_dir, "RQ1_rebound_test.csv"),         row.names = FALSE)
+write.csv(heterogeneity,  file.path(table_dir, "RQ1_heterogeneity.csv"),        row.names = FALSE)
+
+ft_a; ft_b; ft_c; ft_d; ft_rob; ft_ext; ft_het
+```
+
+## 11. Figures
+
+### Figure 3. Responses by horizon
+
+```{r figure3, fig.width=10, fig.height=4.2}
+panel_names <- c("A. Government health expenditure",
+                 "B. Out-of-pocket expenditure",
+                 "C. GHE/OOP log ratio")
+panel_colors <- setNames(c("#0072B2", "#D55E00", "#009E73"), panel_names)
+
+plot_data <- main_results %>%
+  mutate(Panel = factor(Outcome, levels = outcomes, labels = panel_names))
+
+figure3 <- ggplot(plot_data, aes(x = Horizon, y = Estimate, color = Panel, fill = Panel)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_ribbon(aes(ymin = Sim_lower, ymax = Sim_upper), alpha = 0.15, color = NA) +
+  geom_errorbar(aes(ymin = CI_lower, ymax = CI_upper), width = 0.08, linewidth = 0.6) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.6) +
+  facet_wrap(~ Panel, nrow = 1) +
+  scale_color_manual(values = panel_colors) +
+  scale_fill_manual(values = panel_colors) +
+  scale_x_continuous(breaks = horizons, limits = c(-0.15, 2.15)) +
+  labs(x = "Years since contraction onset",
+       y = "Difference in cumulative change\nfrom t-1 (log points)",
+       caption = paste("Error bars: pointwise 95% CR2 confidence intervals.",
+                       "Shaded bands: Bonferroni simultaneous 95% intervals across the three horizons.")) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "none",
+        strip.text = element_text(face = "bold"),
+        panel.grid.minor = element_blank(),
+        plot.caption = element_text(hjust = 0, size = 9))
+
+figure3
+```
+
+### Supplementary figure. Robustness at h = 2
+
+```{r figure_robustness, fig.width=10, fig.height=5}
+fig_rob <- robustness %>%
+  mutate(Outcome = factor(outcome_labels[Outcome], levels = outcome_labels),
+         Specification = factor(Specification, levels = rev(levels(Specification)))) %>%
+  ggplot(aes(x = Estimate, y = Specification)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_lower, xmax = CI_upper), width = 0.2, color = "grey30",
+                orientation = "y") +
+  geom_point(aes(shape = Specification == "Main specification (CR2)"), size = 2.4) +
+  scale_shape_manual(values = c(`TRUE` = 15, `FALSE` = 16), guide = "none") +
+  facet_wrap(~ Outcome, nrow = 1, scales = "free_x") +
+  labs(x = "h = 2 coefficient (log points) with 95% CI", y = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank(), strip.text = element_text(face = "bold"))
+
+fig_rob
+```
+
+### Supplementary figure. Responses up to four years after onset
+
+```{r figure_extended, fig.width=10, fig.height=4.2}
+fig_ext <- ext_results %>%
+  mutate(Panel = factor(Outcome, levels = outcomes, labels = panel_names)) %>%
+  ggplot(aes(x = Horizon, y = Estimate, color = Panel)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  annotate("rect", xmin = 2.5, xmax = 4.3, ymin = -Inf, ymax = Inf,
+           fill = "grey90", alpha = 0.5) +
+  geom_errorbar(aes(ymin = CI_lower, ymax = CI_upper), width = 0.1, linewidth = 0.6) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.4) +
+  facet_wrap(~ Panel, nrow = 1) +
+  scale_color_manual(values = panel_colors) +
+  scale_x_continuous(breaks = ext_horizons) +
+  labs(x = "Years since contraction onset",
+       y = "Difference in cumulative change\nfrom t-1 (log points)",
+       caption = sprintf(paste("Common sample of anchor years %s (%d onsets).",
+                               "Shaded area: horizons beyond the main analysis.",
+                               "Error bars: pointwise 95%% CR2 CIs."),
+                         ext_info$Anchor_years, ext_info$Onsets)) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "none",
+        strip.text = element_text(face = "bold"),
+        panel.grid.minor = element_blank(),
+        plot.caption = element_text(hjust = 0, size = 9))
+
+fig_ext
+```
+
+### Supplementary figure. Responses at h = 2 by economic and financing context
+
+```{r figure_heterogeneity, fig.width=10, fig.height=5}
+fig_het <- heterogeneity %>%
+  filter(Outcome != "ratio") %>%
+  mutate(Outcome = factor(outcome_labels[Outcome], levels = outcome_labels[1:2]),
+         Group = factor(Group, levels = rev(tercile_labels))) %>%
+  ggplot(aes(x = Estimate, y = Group)) +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_errorbar(aes(xmin = CI_lower, xmax = CI_upper), width = 0.2, color = "grey30",
+                orientation = "y") +
+  geom_point(size = 2.4, color = "#0072B2") +
+  facet_grid(Characteristic ~ Outcome, switch = "y",
+             labeller = labeller(Characteristic = label_wrap_gen(22))) +
+  labs(x = "h = 2 onset response (log points) with 95% CI", y = NULL,
+       caption = "Thirds of each characteristic measured at t-2. CR2 confidence intervals.") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank(),
+        strip.text = element_text(face = "bold"),
+        strip.placement = "outside",
+        strip.text.y.left = element_text(angle = 0, hjust = 1),
+        plot.caption = element_text(hjust = 0, size = 9))
+
+fig_het
+```
+
+```{r save_figures}
+for (ext in c("png", "pdf")) {
+  ggsave(file.path(figure_dir, paste0("Figure_3.", ext)), figure3,
+         width = 10, height = 4.2, dpi = 600, bg = "white")
+  ggsave(file.path(figure_dir, paste0("Figure_S_RQ1_robustness.", ext)), fig_rob,
+         width = 10, height = 5, dpi = 600, bg = "white")
+  ggsave(file.path(figure_dir, paste0("Figure_S_RQ1_extended_horizons.", ext)), fig_ext,
+         width = 10, height = 4.2, dpi = 600, bg = "white")
+  ggsave(file.path(figure_dir, paste0("Figure_S_RQ1_heterogeneity.", ext)), fig_het,
+         width = 10, height = 5, dpi = 600, bg = "white")
+}
+writeLines(capture.output(sessionInfo()), file.path(table_dir, "RQ1_sessionInfo.txt"))
+```

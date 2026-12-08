@@ -1,0 +1,11 @@
+"Subgroup","Economies","Observations","Onsets","Growth at onset, median","Public share at t-2, mean (SD)","CHE per capita at t, median [IQR]"
+"APEC",19,326,48,-1.7,"55.3 (16.2)
+(n = 308)","530 [152, 2,586]"
+"Non-APEC",138,2179,411,-2,"49.3 (21.8)
+(n = 2073)","251 [66, 839]"
+"Baseline spending: High",52,766,176,-1.9,"66.0 (15.2)
+(n = 718)","1,968 [966, 4,161]"
+"Baseline spending: Low",53,864,146,-1.8,"31.6 (16.4)
+(n = 832)","50 [33, 86]"
+"Baseline spending: Middle",52,875,137,-2.4,"54.8 (15.4)
+(n = 831)","285 [187, 421]"

@@ -1,0 +1,852 @@
+---
+title: "Descriptive analysis: health spending after economic contractions"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## 0. Settings
+
+The input is the file saved by `data_cleaning_revised.Rmd`. Switch
+`input_rds` to the 19-economy file to reproduce the original APEC
+results.
+
+```{r settings}
+input_rds <- "analysis_data_WDI_health_panel_2000_2023_157_economies.rds"
+# input_rds <- "analysis_data_data.rds"   # 19-economy APEC panel
+
+first_year <- 2000L
+last_year  <- 2023L
+base_year  <- 2015L
+
+# Economy screening counts from the Coverage sheet of the WDI workbook
+wdi_screened <- 217L
+wdi_excluded <- 60L
+
+table_dir  <- "outputs/tables"
+figure_dir <- "outputs/figures"
+dir.create(table_dir,  recursive = TRUE, showWarnings = FALSE)
+dir.create(figure_dir, recursive = TRUE, showWarnings = FALSE)
+```
+
+## 1. Import the analysis-ready dataset
+
+The main samples exclude outcome windows that cross a documented data
+break (`rq1_main`, `rq2_main`), as defined in the cleaning script.
+
+```{r import_data}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(patchwork)
+library(flextable)
+library(officer)
+
+analysis_data <- readRDS(input_rds)
+
+n_econ <- n_distinct(analysis_data$id)
+panel_label <- if (n_econ == 19) "19 APEC economies" else paste(n_econ, "economies")
+
+data_rq1 <- filter(analysis_data, rq1_main)
+data_rq2 <- filter(analysis_data, rq2_main)
+
+if (n_econ == 19) {
+  stopifnot(
+    nrow(analysis_data) == 456,
+    nrow(data_rq1) == 326, sum(data_rq1$contraction_onset == 1) == 48,
+    nrow(data_rq2) == 308, sum(data_rq2$contraction_onset == 1) == 42
+  )
+}
+if (n_econ == 157) {
+  stopifnot(
+    nrow(analysis_data) == 3768,
+    nrow(data_rq1) == 2505, sum(data_rq1$contraction_onset == 1) == 459,
+    nrow(data_rq2) == 2381, sum(data_rq2$contraction_onset == 1) == 433
+  )
+}
+
+# Readable economy names for figures
+analysis_data <- analysis_data %>%
+  mutate(economy = recode(
+    country,
+    "BruneiDarussalam" = "Brunei Darussalam",
+    "PapuaNewGuinea"   = "Papua New Guinea",
+    "NewZealand"       = "New Zealand",
+    "UnitedStates"     = "United States",
+    "VietNam"          = "Viet Nam"
+  ))
+```
+
+## 2. Helper functions
+
+```{r helpers}
+# Mean (SD) or median [Q1, Q3]; reports n when values are missing
+format_stat <- function(x, statistic = c("mean_sd", "median_iqr"), digits = 1) {
+  statistic <- match.arg(statistic)
+  valid_x <- x[is.finite(x)]
+  if (length(valid_x) == 0) return("NA")
+
+  fmt <- function(z) formatC(z, format = "f", digits = digits, big.mark = ",")
+
+  if (statistic == "mean_sd") {
+    result <- paste0(fmt(mean(valid_x)), " (", fmt(sd(valid_x)), ")")
+  } else {
+    q <- quantile(valid_x, c(0.25, 0.50, 0.75), names = FALSE)
+    result <- paste0(fmt(q[2]), " [", fmt(q[1]), ", ", fmt(q[3]), "]")
+  }
+  if (length(valid_x) < length(x)) {
+    result <- paste0(result, "\n(n = ", length(valid_x), ")")
+  }
+  result
+}
+
+# Standardized mean difference, onset minus comparison, pooled SD
+smd <- function(x, onset) {
+  x1 <- x[onset == 1 & is.finite(x)]
+  x0 <- x[onset == 0 & is.finite(x)]
+  if (length(x1) < 2 || length(x0) < 2) return(NA_real_)
+  (mean(x1) - mean(x0)) / sqrt((var(x1) + var(x0)) / 2)
+}
+
+# Consistent flextable styling
+style_ft <- function(ft, first_col_width = 2.6, other_width = 1.1) {
+  ft %>%
+    theme_booktabs() %>%
+    font(fontname = "Arial", part = "all") %>%
+    fontsize(size = 9, part = "all") %>%
+    fontsize(size = 8, part = "footer") %>%
+    bold(part = "header") %>%
+    align(j = 1, align = "left", part = "all") %>%
+    align(j = 2:ncol_keys(ft), align = "center", part = "body") %>%
+    align(j = 2:ncol_keys(ft), align = "center", part = "header") %>%
+    align(align = "left", part = "footer") %>%
+    valign(valign = "center", part = "all") %>%
+    width(j = 1, width = first_col_width) %>%
+    width(j = 2:ncol_keys(ft), width = other_width) %>%
+    set_table_properties(layout = "fixed")
+}
+
+landscape_section <- prop_section(
+  page_size = page_size(orient = "landscape"),
+  page_margins = page_mar(top = 0.7, bottom = 0.7, left = 0.7, right = 0.7)
+)
+
+save_table <- function(ft, df, title, stub) {
+  save_as_docx(
+    values = setNames(list(ft), title),
+    path = file.path(table_dir, paste0(stub, ".docx")),
+    pr_section = landscape_section
+  )
+  write.csv(df, file.path(table_dir, paste0(stub, ".csv")), row.names = FALSE)
+}
+
+common_theme <- theme_minimal(base_size = 11) +
+  theme(
+    plot.title = element_text(face = "bold", size = 11),
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+year_breaks <- c(2000, 2005, 2010, 2015, 2020, 2023)
+```
+
+## 3. Sample flow and data quality
+
+### 3.1 Sample flow
+
+```{r sample_flow}
+count_sample <- function(step, flag) {
+  d <- analysis_data[flag, ]
+  tibble(
+    Step = step,
+    Observations = nrow(d),
+    Onsets = sum(d$contraction_onset == 1, na.rm = TRUE),
+    Economies = n_distinct(d$id)
+  )
+}
+
+eligible <- !is.na(analysis_data$contraction_onset)
+
+sample_flow <- bind_rows(
+  count_sample("Full panel",
+               rep(TRUE, nrow(analysis_data))),
+  count_sample("Eligible years (growth at t-1 non-negative)",
+               eligible),
+  count_sample("RQ1: complete data at all horizons",
+               analysis_data$rq1_h2),
+  count_sample("RQ1 main: no documented break in outcome window",
+               analysis_data$rq1_main),
+  count_sample("RQ2 main: public financing share at t-2 available",
+               analysis_data$rq2_main),
+  count_sample("Sensitivity: no extreme annual change in window",
+               analysis_data$rq1_no_extreme),
+  count_sample("Sensitivity: anchor years to 2017",
+               analysis_data$rq1_pre_covid),
+  count_sample("Sensitivity: clean comparison years",
+               analysis_data$rq1_clean_ctrl),
+  count_sample("Sensitivity: matched sample, share at t-2 and t-3",
+               analysis_data$rq2_matched_l3),
+  count_sample("Placebo sample",
+               analysis_data$placebo_sample)
+)
+
+print(sample_flow)
+
+sample_flow_ft <- flextable(sample_flow) %>%
+  add_footer_lines(c(
+    if (n_econ != 19) paste0(
+      "Of ", wdi_screened, " WDI economies screened, ", wdi_excluded,
+      " were excluded for incomplete data on one or more indicators."
+    ),
+    "Observations are economy-years. Onsets are years in which real GDP per capita growth turns negative after non-negative growth."
+  )) %>%
+  style_ft(first_col_width = 3.6, other_width = 1.1)
+
+sample_flow_ft
+```
+
+### 3.2 Currency harmonization and data breaks
+
+```{r data_quality}
+currency_adjusted <- analysis_data %>%
+  filter(abs(EXR.LCU.USD.raw - EXR.LCU.USD) > 1e-12) %>%
+  group_by(economy) %>%
+  summarise(
+    Years_adjusted = paste0(min(year), "-", max(year)),
+    Adoption_year  = max(year) + 1L,
+    .groups = "drop"
+  )
+
+flagged_years <- analysis_data %>%
+  filter(doc_break | extreme_change) %>%
+  transmute(
+    Economy = economy,
+    Year = year,
+    `Annual change in real GHE (log points)` = round(d_ghe, 1),
+    `Annual change in real OOP (log points)` = round(d_oop, 1),
+    Flag = case_when(
+      doc_break & extreme_change ~ "Documented break; extreme change",
+      doc_break                  ~ "Documented break",
+      TRUE                       ~ "Extreme change only"
+    )
+  ) %>%
+  arrange(Economy, Year)
+
+print(currency_adjusted)
+print(flagged_years, n = Inf)
+
+data_quality_summary <- tibble(
+  Item = c(
+    "Economies with currency-unit harmonization",
+    "Economy-years with a documented break",
+    "Economies with a documented break",
+    "Economy-years with an extreme annual change",
+    "Economies with an extreme annual change",
+    "RQ1 observations excluded from main sample (documented break in window)"
+  ),
+  Value = c(
+    nrow(currency_adjusted),
+    sum(analysis_data$doc_break),
+    n_distinct(analysis_data$id[analysis_data$doc_break]),
+    sum(analysis_data$extreme_change),
+    n_distinct(analysis_data$id[analysis_data$extreme_change]),
+    sum(analysis_data$rq1_h2 & !analysis_data$rq1_main)
+  )
+)
+data_quality_summary
+```
+
+## 4. Exploratory summaries
+
+### 4.1 Distribution of key variables
+
+```{r variable_distribution}
+analysis_data %>%
+  select(GDP.PC.G, ghe_real, oop_real, hex_real,
+         GHE.CHE.P, POPAG.P, UEM.P, URB.P) %>%
+  summary()
+```
+
+### 4.2 Contraction onsets and comparison years by year
+
+Year fixed effects compare onsets with comparison years in the same
+calendar year, so years with many onsets and few comparisons carry thin
+identifying variation.
+
+```{r contractions_by_year}
+contractions_by_year <- data_rq1 %>%
+  group_by(year) %>%
+  summarise(
+    Onsets      = sum(contraction_onset == 1),
+    Comparisons = sum(contraction_onset == 0),
+    Onsets_APEC = sum(contraction_onset == 1 & apec),
+    .groups = "drop"
+  ) %>%
+  mutate(Onset_share = round(Onsets / (Onsets + Comparisons), 2))
+
+print(contractions_by_year, n = Inf)
+```
+
+### 4.3 Contraction onsets by economy
+
+```{r contractions_by_economy}
+contractions_by_economy <- analysis_data %>%
+  group_by(economy, apec) %>%
+  summarise(
+    Eligible_years = sum(at_risk),
+    Onsets         = sum(contraction_onset == 1, na.rm = TRUE),
+    Onsets_in_RQ1  = sum(contraction_onset == 1 & rq1_main, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(desc(Onsets), economy)
+
+# Distribution of onsets per economy
+contractions_by_economy %>%
+  mutate(Onsets_group = cut(Onsets, c(-Inf, 0, 1, 2, 3, Inf),
+                            labels = c("0", "1", "2", "3", "4 or more"))) %>%
+  count(Onsets_group, name = "Economies")
+
+write.csv(contractions_by_economy,
+          file.path(table_dir, "Table_S_onsets_by_economy.csv"),
+          row.names = FALSE)
+```
+
+### 4.4 Onset characteristics by episode type
+
+```{r onsets_by_episode}
+onsets_by_episode <- data_rq1 %>%
+  filter(contraction_onset == 1) %>%
+  mutate(episode = factor(episode, levels = c("GFC", "COVID", "Other"))) %>%
+  group_by(episode) %>%
+  summarise(
+    Onsets    = n(),
+    Economies = n_distinct(id),
+    `Growth at onset, median [IQR]` =
+      format_stat(GDP.PC.G, "median_iqr", digits = 1),
+    `Onsets below -1%` = sum(GDP.PC.G < -1),
+    `Onsets below -5%` = sum(GDP.PC.G < -5),
+    .groups = "drop"
+  )
+
+onsets_by_episode
+```
+
+### 4.5 Pre-contraction public financing: distribution and variation
+
+Most variation in the public financing share is between economies, so the
+interaction in RQ2 is identified mainly by cross-economy differences. The
+correlation with total health spending per capita shows how closely the
+share tracks income.
+
+```{r public_financing_distribution}
+public_financing_distribution <- data_rq2 %>%
+  group_by(Group = if_else(contraction_onset == 1, "Contraction onset", "Comparison")) %>%
+  summarise(
+    N       = n(),
+    Minimum = min(public_share_l2),
+    Q1      = quantile(public_share_l2, 0.25),
+    Median  = median(public_share_l2),
+    Q3      = quantile(public_share_l2, 0.75),
+    Maximum = max(public_share_l2),
+    .groups = "drop"
+  )
+public_financing_distribution
+
+share_variation <- data_rq2 %>%
+  group_by(id) %>%
+  mutate(economy_mean = mean(public_share_l2)) %>%
+  ungroup() %>%
+  summarise(
+    Total_SD   = sd(public_share_l2),
+    Between_SD = sd(tapply(public_share_l2, id, mean)),
+    Within_SD  = sd(public_share_l2 - economy_mean),
+    Corr_with_log_CHE_per_capita = cor(public_share_l2, log(HEX.PC))
+  )
+share_variation
+```
+
+### 4.6 Subgroup composition
+
+```{r subgroup_composition}
+describe_subgroup <- function(d, label) {
+  d %>%
+    group_by(Subgroup = .data[[label]]) %>%
+    summarise(
+      Economies = n_distinct(id),
+      Observations = n(),
+      Onsets = sum(contraction_onset == 1),
+      `Growth at onset, median` =
+        round(median(GDP.PC.G[contraction_onset == 1]), 1),
+      `Public share at t-2, mean (SD)` = format_stat(public_share_l2),
+      `CHE per capita at t, median [IQR]` =
+        format_stat(hex_real, "median_iqr", digits = 0),
+      .groups = "drop"
+    ) %>%
+    mutate(Subgroup = as.character(Subgroup))
+}
+
+subgroup_table <- bind_rows(
+  describe_subgroup(
+    mutate(data_rq1, Membership = if_else(apec, "APEC", "Non-APEC")),
+    "Membership"
+  ),
+  describe_subgroup(
+    mutate(data_rq1, Tier = paste("Baseline spending:", spending_tier)),
+    "Tier"
+  )
+)
+subgroup_table
+```
+
+## 5. Table 1. Descriptive statistics
+
+Expenditure is in constant 2015 US dollars per capita. Standardized mean
+differences (SMD) compare onset and comparison years; values above 0.1 in
+absolute terms indicate imbalance. SMDs for expenditure use the log scale.
+
+```{r table1}
+row_specs <- tribble(
+  ~label,                                                    ~var,              ~stat,        ~digits, ~log_smd,
+  "Real GDP per capita growth at t (%)",                     "GDP.PC.G",        "mean_sd",    1,       FALSE,
+  "Government health expenditure per capita at t",           "ghe_real",        "median_iqr", 0,       TRUE,
+  "Out-of-pocket health expenditure per capita at t",        "oop_real",        "median_iqr", 0,       TRUE,
+  "Current health expenditure per capita at t",              "hex_real",        "median_iqr", 0,       TRUE,
+  "Public financing share at t (%)",                         "GHE.CHE.P",       "mean_sd",    1,       FALSE,
+  "Public financing share at t-2 (%)",                       "public_share_l2", "mean_sd",    1,       FALSE,
+  "Real GDP per capita growth at t-1 (%)",                   "gdp_growth_l1",   "mean_sd",    1,       FALSE,
+  "Population aged 65 and older at t-1 (%)",                 "aging_l1",        "mean_sd",    1,       FALSE,
+  "Unemployment rate at t-1 (%)",                            "unemployment_l1", "mean_sd",    1,       FALSE,
+  "Urban population at t-1 (%)",                             "urbanization_l1", "mean_sd",    1,       FALSE
+)
+
+count_labels <- c(
+  "Economy-year observations, n",
+  "Economies, n",
+  "APEC economy-years, n",
+  "Contraction onsets, n"
+)
+
+describe_group <- function(d) {
+  c(
+    as.character(nrow(d)),
+    as.character(n_distinct(d$id)),
+    as.character(sum(d$apec)),
+    as.character(sum(d$contraction_onset == 1, na.rm = TRUE)),
+    sapply(seq_len(nrow(row_specs)), function(i) {
+      format_stat(d[[row_specs$var[i]]], row_specs$stat[i], row_specs$digits[i])
+    })
+  )
+}
+
+smd_column <- function(d) {
+  c(
+    rep("", length(count_labels)),
+    sapply(seq_len(nrow(row_specs)), function(i) {
+      x <- d[[row_specs$var[i]]]
+      if (row_specs$log_smd[i]) x <- log(x)
+      formatC(smd(x, d$contraction_onset), format = "f", digits = 2)
+    })
+  )
+}
+
+table1 <- tibble(
+  Characteristic = c(count_labels, row_specs$label),
+  Overall     = describe_group(analysis_data),
+  RQ1_control = describe_group(filter(data_rq1, contraction_onset == 0)),
+  RQ1_onset   = describe_group(filter(data_rq1, contraction_onset == 1)),
+  RQ1_smd     = smd_column(data_rq1),
+  RQ2_control = describe_group(filter(data_rq2, contraction_onset == 0)),
+  RQ2_onset   = describe_group(filter(data_rq2, contraction_onset == 1)),
+  RQ2_smd     = smd_column(data_rq2)
+)
+
+table1_title <- paste0(
+  "Table 1. Descriptive characteristics of the panel (", panel_label,
+  ") and analytical samples"
+)
+
+table1_ft <- flextable(table1) %>%
+  set_header_labels(
+    Characteristic = "Characteristic",
+    Overall     = "Overall",
+    RQ1_control = "Comparison",
+    RQ1_onset   = "Contraction onset",
+    RQ1_smd     = "SMD",
+    RQ2_control = "Comparison",
+    RQ2_onset   = "Contraction onset",
+    RQ2_smd     = "SMD"
+  ) %>%
+  add_header_row(
+    values = c("", "Full panel", "RQ1", "RQ2"),
+    colwidths = c(1, 1, 3, 3),
+    top = TRUE
+  ) %>%
+  add_footer_lines(c(
+    "Health expenditure is in constant 2015 US dollars per capita at 2015 exchange rates.",
+    "Expenditure is reported as median [Q1, Q3]; other continuous variables as mean (SD).",
+    "SMD: standardized mean difference (onset minus comparison, pooled SD); expenditure SMDs use logs.",
+    "Analytical samples exclude outcome windows crossing a documented data break.",
+    "Available sample sizes are reported where observations are missing. Statistics are unweighted across economy-years."
+  )) %>%
+  style_ft(first_col_width = 2.6, other_width = 1.05) %>%
+  width(j = c(5, 8), width = 0.6)
+
+table1_ft
+```
+
+## 6. Figure 1. Contractions and health financing trends
+
+### 6.1 Panel A: Onsets and comparison years by year
+
+```{r figure1a}
+onset_counts <- contractions_by_year %>%
+  select(year, Onsets, Comparisons) %>%
+  pivot_longer(-year, names_to = "Type", values_to = "n") %>%
+  mutate(Type = factor(Type, levels = c("Onsets", "Comparisons"),
+                       labels = c("Contraction onset", "Comparison year")))
+
+p1 <- ggplot(onset_counts, aes(x = year, y = n, fill = Type)) +
+  geom_col(width = 0.8) +
+  scale_fill_manual(values = c("Contraction onset" = "#B54A3A",
+                               "Comparison year"   = "#C3D8E5")) +
+  scale_x_continuous(breaks = year_breaks, limits = c(first_year, last_year + 0.5)) +
+  labs(title = "A. Contraction onsets and comparison years (RQ1 main sample)",
+       x = NULL, y = "Economy-years") +
+  common_theme
+
+p1
+```
+
+### 6.2 Panel B: Real health expenditure trends
+
+Economies with a documented break are left out of the trend because a
+break shifts every later index value.
+
+```{r figure1b}
+break_ids <- unique(analysis_data$id[analysis_data$doc_break])
+
+spending_trend <- analysis_data %>%
+  filter(!id %in% break_ids) %>%
+  group_by(id) %>%
+  mutate(
+    GHE = 100 * ghe_real / ghe_real[year == first_year],
+    OOP = 100 * oop_real / oop_real[year == first_year]
+  ) %>%
+  ungroup() %>%
+  select(year, GHE, OOP) %>%
+  pivot_longer(c(GHE, OOP), names_to = "Spending_type", values_to = "Index") %>%
+  group_by(year, Spending_type) %>%
+  summarise(
+    Median = median(Index),
+    Q1 = quantile(Index, 0.25),
+    Q3 = quantile(Index, 0.75),
+    .groups = "drop"
+  )
+
+spending_trend %>% filter(year == last_year)
+
+p2 <- ggplot(spending_trend,
+             aes(x = year, y = Median, color = Spending_type, group = Spending_type)) +
+  geom_hline(yintercept = 100, linetype = "dotted", color = "grey60") +
+  geom_ribbon(aes(ymin = Q1, ymax = Q3, fill = Spending_type),
+              alpha = 0.15, color = NA, show.legend = FALSE) +
+  geom_line(aes(linetype = Spending_type), linewidth = 0.9) +
+  scale_color_manual(values = c(GHE = "#0072B2", OOP = "#D55E00")) +
+  scale_fill_manual(values = c(GHE = "#0072B2", OOP = "#D55E00")) +
+  scale_linetype_manual(values = c(GHE = "solid", OOP = "dashed")) +
+  scale_x_continuous(breaks = year_breaks) +
+  labs(title = "B. Real health expenditure",
+       x = "Year", y = paste0("Index (", first_year, " = 100), median and IQR")) +
+  common_theme
+
+p2
+```
+
+### 6.3 Panel C: Public financing share
+
+```{r figure1c}
+public_financing_trend <- analysis_data %>%
+  group_by(year) %>%
+  summarise(
+    Median = median(GHE.CHE.P),
+    Q1 = quantile(GHE.CHE.P, 0.25),
+    Q3 = quantile(GHE.CHE.P, 0.75),
+    .groups = "drop"
+  )
+
+public_financing_trend %>% filter(year %in% c(first_year, last_year))
+
+p3 <- ggplot(public_financing_trend, aes(x = year, y = Median)) +
+  geom_ribbon(aes(ymin = Q1, ymax = Q3), fill = "#009E73", alpha = 0.15) +
+  geom_line(color = "#009E73", linewidth = 0.9) +
+  scale_x_continuous(breaks = year_breaks) +
+  scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20)) +
+  labs(title = "C. Public financing share",
+       x = "Year", y = "Share of current health expenditure (%)") +
+  common_theme
+
+p3
+```
+
+### 6.4 Combine panels
+
+```{r figure1, fig.width=9.2, fig.height=7.5, dpi=300}
+figure1 <- (p1 / (p2 | p3)) + plot_layout(heights = c(1, 1.1))
+figure1
+```
+
+## 7. Figure 2. Unadjusted spending paths around contraction onsets
+
+Cumulative change in log points relative to t-1, so t-1 equals 0. Event
+time -2 is the change from t-1 back to t-2 (the placebo window). Panel A
+shows raw group means. Panel B subtracts the mean of comparison years in
+the same calendar year, which mirrors the year fixed effects. Confidence
+intervals treat observations as independent and are descriptive only;
+inference comes from the regression models.
+
+```{r event_paths}
+event_long <- data_rq1 %>%
+  transmute(
+    id, year, onset = contraction_onset, episode,
+    GHE_m2 = -pre_ghe_growth, GHE_m1 = 0,
+    GHE_0 = y_ghe_h0, GHE_1 = y_ghe_h1, GHE_2 = y_ghe_h2,
+    OOP_m2 = -pre_oop_growth, OOP_m1 = 0,
+    OOP_0 = y_oop_h0, OOP_1 = y_oop_h1, OOP_2 = y_oop_h2
+  ) %>%
+  pivot_longer(
+    cols = -c(id, year, onset, episode),
+    names_to = c("Outcome", "event_time"),
+    names_sep = "_",
+    values_to = "value"
+  ) %>%
+  mutate(event_time = as.integer(sub("m", "-", event_time))) %>%
+  filter(is.finite(value)) %>%
+  group_by(Outcome, event_time, year) %>%
+  mutate(
+    comparison_mean = if (any(onset == 0)) mean(value[onset == 0]) else NA_real_,
+    value_dm = value - comparison_mean
+  ) %>%
+  ungroup()
+
+summarise_path <- function(d, v) {
+  d %>%
+    filter(is.finite(.data[[v]])) %>%
+    summarise(
+      Mean = mean(.data[[v]]),
+      SE   = sd(.data[[v]]) / sqrt(n()),
+      N    = n(),
+      .groups = "drop"
+    ) %>%
+    mutate(Lower = Mean - 1.96 * SE, Upper = Mean + 1.96 * SE)
+}
+
+raw_paths <- event_long %>%
+  mutate(Group = if_else(onset == 1, "Contraction onset", "Comparison year")) %>%
+  group_by(Outcome, Group, event_time) %>%
+  summarise_path("value")
+
+dm_paths <- event_long %>%
+  filter(onset == 1) %>%
+  group_by(Outcome, event_time) %>%
+  summarise_path("value_dm")
+
+dm_paths_episode <- event_long %>%
+  filter(onset == 1) %>%
+  mutate(episode = factor(episode, levels = c("GFC", "COVID", "Other"))) %>%
+  group_by(Outcome, episode, event_time) %>%
+  summarise_path("value_dm")
+
+print(dm_paths)
+```
+
+```{r figure2, fig.width=9, fig.height=6.5, dpi=300}
+outcome_labels <- c(GHE = "Government health expenditure",
+                    OOP = "Out-of-pocket expenditure")
+
+p_raw <- ggplot(raw_paths, aes(x = event_time, y = Mean, color = Group)) +
+  geom_hline(yintercept = 0, color = "grey60") +
+  geom_vline(xintercept = -0.5, linetype = "dotted", color = "grey60") +
+  geom_errorbar(aes(ymin = Lower, ymax = Upper), width = 0.15,
+                position = position_dodge(width = 0.3)) +
+  geom_point(position = position_dodge(width = 0.3)) +
+  geom_line(position = position_dodge(width = 0.3)) +
+  facet_wrap(~ Outcome, labeller = labeller(Outcome = outcome_labels)) +
+  scale_color_manual(values = c("Contraction onset" = "#B54A3A",
+                                "Comparison year"   = "#0072B2")) +
+  scale_x_continuous(breaks = -2:2) +
+  labs(title = "A. Raw cumulative change relative to t-1",
+       x = "Years since anchor year", y = "Log points") +
+  common_theme
+
+p_dm <- ggplot(dm_paths, aes(x = event_time, y = Mean)) +
+  geom_hline(yintercept = 0, color = "grey60") +
+  geom_vline(xintercept = -0.5, linetype = "dotted", color = "grey60") +
+  geom_errorbar(aes(ymin = Lower, ymax = Upper), width = 0.15, color = "#B54A3A") +
+  geom_point(color = "#B54A3A") +
+  geom_line(color = "#B54A3A") +
+  facet_wrap(~ Outcome, labeller = labeller(Outcome = outcome_labels)) +
+  scale_x_continuous(breaks = -2:2) +
+  labs(title = "B. Onset minus same-year comparison mean",
+       x = "Years since anchor year", y = "Log points") +
+  common_theme
+
+figure2 <- p_raw / p_dm
+figure2
+```
+
+## 8. Supplementary figures
+
+### 8.1 Figure S1. Contraction status by economy and year
+
+```{r figureS1}
+status_data <- analysis_data %>%
+  mutate(
+    status = case_when(
+      contraction_onset == 1 ~ "Contraction onset",
+      contraction_onset == 0 ~ "Comparison year",
+      year == first_year     ~ "Not eligible",
+      GDP.PC.G < 0           ~ "Continued contraction",
+      TRUE                   ~ "Not eligible"
+    ),
+    status = factor(status, levels = c("Contraction onset", "Continued contraction",
+                                       "Comparison year", "Not eligible")),
+    group = if_else(apec, "APEC", "Non-APEC"),
+    economy = factor(economy, levels = rev(sort(unique(economy))))
+  )
+
+pS1 <- ggplot(status_data, aes(x = year, y = economy, fill = status)) +
+  geom_tile(color = "white", linewidth = 0.2) +
+  scale_fill_manual(values = c(
+    "Contraction onset"     = "#B54A3A",
+    "Continued contraction" = "#E3A08F",
+    "Comparison year"       = "#C3D8E5",
+    "Not eligible"          = "#E6E6E6"
+  )) +
+  scale_x_continuous(breaks = year_breaks, expand = c(0, 0)) +
+  scale_y_discrete(expand = c(0, 0)) +
+  labs(x = NULL, y = NULL) +
+  common_theme +
+  theme(panel.grid = element_blank(),
+        axis.text.y = element_text(size = if (n_econ > 40) 5 else 8))
+
+if (n_econ > 19) {
+  pS1 <- pS1 + facet_grid(group ~ ., scales = "free_y", space = "free_y")
+}
+
+figS1_height <- max(6, 1.5 + 0.11 * n_econ)
+pS1
+```
+
+### 8.2 Figure S2. Severity of onsets and overlap in public financing
+
+```{r figureS2, fig.width=9, fig.height=4, dpi=300}
+pS2a <- data_rq1 %>%
+  filter(contraction_onset == 1) %>%
+  mutate(episode = factor(episode, levels = c("GFC", "COVID", "Other"))) %>%
+  ggplot(aes(x = GDP.PC.G, fill = episode)) +
+  geom_histogram(binwidth = 1, boundary = 0, color = "white") +
+  scale_fill_manual(values = c(GFC = "#0072B2", COVID = "#D55E00", Other = "#999999")) +
+  labs(title = "A. Growth at onset",
+       x = "Real GDP per capita growth at t (%)", y = "Onsets") +
+  common_theme
+
+pS2b <- data_rq2 %>%
+  mutate(Group = if_else(contraction_onset == 1, "Contraction onset", "Comparison year")) %>%
+  ggplot(aes(x = public_share_l2, fill = Group)) +
+  geom_density(alpha = 0.35, color = NA) +
+  scale_fill_manual(values = c("Contraction onset" = "#B54A3A",
+                               "Comparison year"   = "#0072B2")) +
+  labs(title = "B. Public financing share at t-2",
+       x = "Share of current health expenditure (%)", y = "Density") +
+  common_theme
+
+figureS2 <- pS2a | pS2b
+figureS2
+```
+
+### 8.3 Figure S3. Within-year spending paths by episode type
+
+```{r figureS3, fig.width=9, fig.height=5.5, dpi=300}
+figureS3 <- ggplot(dm_paths_episode, aes(x = event_time, y = Mean)) +
+  geom_hline(yintercept = 0, color = "grey60") +
+  geom_vline(xintercept = -0.5, linetype = "dotted", color = "grey60") +
+  geom_errorbar(aes(ymin = Lower, ymax = Upper), width = 0.15, color = "#B54A3A") +
+  geom_point(color = "#B54A3A") +
+  geom_line(color = "#B54A3A") +
+  facet_grid(Outcome ~ episode, labeller = labeller(Outcome = outcome_labels)) +
+  scale_x_continuous(breaks = -2:2) +
+  labs(x = "Years since anchor year",
+       y = "Onset minus same-year comparison mean (log points)") +
+  common_theme
+
+figureS3
+```
+
+## 9. Export tables and figures
+
+```{r export_results}
+# Main table
+save_table(table1_ft, table1, table1_title, "Table_1")
+
+# Supplementary tables
+save_table(sample_flow_ft, sample_flow,
+           "Table S1. Sample flow", "Table_S1_sample_flow")
+
+dq_ft <- flextable(data_quality_summary) %>%
+  style_ft(first_col_width = 4.5, other_width = 1)
+save_table(dq_ft, data_quality_summary,
+           "Table S2. Data quality adjustments", "Table_S2_data_quality")
+
+if (nrow(currency_adjusted) > 0) {
+  write.csv(currency_adjusted,
+            file.path(table_dir, "Table_S2a_currency_harmonization.csv"),
+            row.names = FALSE)
+}
+if (nrow(flagged_years) > 0) {
+  flagged_ft <- flextable(flagged_years) %>%
+    style_ft(first_col_width = 2, other_width = 1.4)
+  save_table(flagged_ft, flagged_years,
+             "Table S2b. Flagged economy-years", "Table_S2b_flagged_years")
+}
+
+episode_ft <- flextable(onsets_by_episode) %>%
+  style_ft(first_col_width = 1.2, other_width = 1.4)
+save_table(episode_ft, onsets_by_episode,
+           "Table S3. Contraction onsets by episode type", "Table_S3_onsets_by_episode")
+
+subgroup_ft <- flextable(subgroup_table) %>%
+  style_ft(first_col_width = 2.4, other_width = 1.2)
+save_table(subgroup_ft, subgroup_table,
+           "Table S4. Composition of the RQ1 main sample by subgroup",
+           "Table_S4_subgroups")
+
+write.csv(share_variation,
+          file.path(table_dir, "Table_S5_public_share_variation.csv"),
+          row.names = FALSE)
+write.csv(contractions_by_year,
+          file.path(table_dir, "Table_S6_onsets_by_year.csv"),
+          row.names = FALSE)
+write.csv(bind_rows(
+            mutate(dm_paths, episode = "All"),
+            mutate(dm_paths_episode, episode = as.character(episode))
+          ),
+          file.path(table_dir, "Table_S7_event_paths.csv"),
+          row.names = FALSE)
+
+# Figures
+save_figure <- function(plot, stub, width, height) {
+  ggsave(file.path(figure_dir, paste0(stub, ".png")), plot = plot,
+         width = width, height = height, units = "in", dpi = 600, bg = "white")
+  ggsave(file.path(figure_dir, paste0(stub, ".pdf")), plot = plot,
+         width = width, height = height, units = "in", bg = "white")
+}
+
+save_figure(figure1,  "Figure_1",  9.2, 7.5)
+save_figure(figure2,  "Figure_2",  9.0, 6.5)
+save_figure(pS1,      "Figure_S1", 9.0, figS1_height)
+save_figure(figureS2, "Figure_S2", 9.0, 4.0)
+save_figure(figureS3, "Figure_S3", 9.0, 5.5)
+```

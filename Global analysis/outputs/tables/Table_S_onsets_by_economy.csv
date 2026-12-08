@@ -1,0 +1,158 @@
+"economy","apec","Eligible_years","Onsets","Onsets_in_RQ1"
+"Burundi",FALSE,14,7,6
+"Saudi Arabia",FALSE,14,7,6
+"Argentina",FALSE,13,6,5
+"Bahamas, The",FALSE,14,6,6
+"Brunei Darussalam",TRUE,9,6,6
+"Central African Republic",FALSE,16,6,5
+"Chad",FALSE,13,6,5
+"Congo, Rep.",FALSE,9,6,6
+"Gambia, The",FALSE,15,6,6
+"Libya",FALSE,11,6,5
+"Luxembourg",FALSE,14,6,5
+"Niger",FALSE,16,6,5
+"United Arab Emirates",FALSE,13,6,6
+"Angola",FALSE,12,5,4
+"Barbados",FALSE,14,5,5
+"Belize",FALSE,14,5,4
+"Haiti",FALSE,12,5,5
+"Kyrgyz Republic",FALSE,18,5,5
+"Maldives",FALSE,18,5,5
+"Mali",FALSE,14,5,5
+"Netherlands",FALSE,17,5,4
+"Qatar",FALSE,8,5,4
+"Samoa",FALSE,15,5,5
+"Senegal",FALSE,18,5,5
+"St. Lucia",FALSE,12,5,5
+"Austria",FALSE,19,4,3
+"Bahrain",FALSE,11,4,4
+"Botswana",FALSE,17,4,4
+"Brazil",FALSE,17,4,4
+"Canada",TRUE,18,4,3
+"Colombia",FALSE,20,4,3
+"Comoros",FALSE,15,4,4
+"Congo, Dem. Rep.",FALSE,15,4,4
+"Czechia",FALSE,19,4,3
+"Côte d'Ivoire",FALSE,15,4,4
+"Denmark",FALSE,18,4,3
+"Fiji",FALSE,16,4,4
+"Finland",FALSE,18,4,3
+"Germany",FALSE,19,4,3
+"Guinea-Bissau",FALSE,17,4,4
+"Hungary",FALSE,20,4,3
+"Iran, Islamic Rep.",FALSE,16,4,4
+"Ireland",FALSE,19,4,3
+"Israel",FALSE,18,4,3
+"Italy",FALSE,16,4,4
+"Japan",TRUE,17,4,4
+"Kuwait",FALSE,10,4,3
+"Liberia",FALSE,15,4,4
+"Madagascar",FALSE,17,4,4
+"Malawi",FALSE,16,4,3
+"Malta",FALSE,18,4,4
+"Mexico",TRUE,15,4,4
+"Moldova",FALSE,19,4,3
+"Oman",FALSE,12,4,3
+"Pakistan",FALSE,20,4,3
+"Papua New Guinea",TRUE,13,4,4
+"Paraguay",FALSE,15,4,3
+"Portugal",FALSE,17,4,4
+"Russia",TRUE,17,4,3
+"Sierra Leone",FALSE,18,4,3
+"Singapore",TRUE,19,4,3
+"South Africa",FALSE,16,4,3
+"Sweden",FALSE,19,4,3
+"Switzerland",FALSE,19,4,3
+"Tonga",FALSE,14,4,4
+"Trinidad and Tobago",FALSE,15,4,4
+"Tunisia",FALSE,20,4,3
+"Vanuatu",FALSE,16,4,4
+"Azerbaijan",FALSE,18,3,3
+"Belarus",FALSE,19,3,2
+"Belgium",FALSE,18,3,3
+"Benin",FALSE,18,3,3
+"Burkina Faso",FALSE,19,3,2
+"Cameroon",FALSE,19,3,3
+"Chile",TRUE,19,3,3
+"Croatia",FALSE,19,3,3
+"Dominican Republic",FALSE,20,3,3
+"Ecuador",FALSE,16,3,3
+"Equatorial Guinea",FALSE,12,3,2
+"Estonia",FALSE,19,3,2
+"Eswatini",FALSE,20,3,2
+"France",FALSE,19,3,3
+"Gabon",FALSE,9,3,3
+"Honduras",FALSE,20,3,3
+"Iceland",FALSE,17,3,3
+"Jamaica",FALSE,18,3,3
+"Kenya",FALSE,18,3,3
+"Latvia",FALSE,19,3,2
+"Lebanon",FALSE,12,3,2
+"Malaysia",TRUE,20,3,3
+"Mongolia",FALSE,18,3,3
+"Namibia",FALSE,16,3,3
+"Nepal",FALSE,20,3,3
+"New Zealand",TRUE,20,3,2
+"Nicaragua",FALSE,18,3,3
+"North Macedonia",FALSE,20,3,3
+"Norway",FALSE,19,3,2
+"Panama",FALSE,20,3,3
+"Peru",TRUE,21,3,2
+"Serbia",FALSE,20,3,3
+"Slovenia",FALSE,19,3,3
+"Solomon Islands",FALSE,11,3,3
+"Sri Lanka",FALSE,19,3,2
+"São Tomé and Principe",FALSE,17,3,3
+"Türkiye",FALSE,19,3,3
+"United Kingdom",FALSE,20,3,2
+"United States",TRUE,19,3,3
+"Algeria",FALSE,18,2,2
+"Armenia",FALSE,21,2,2
+"Australia",TRUE,21,2,2
+"Bolivia",FALSE,21,2,2
+"Bosnia and Herzegovina",FALSE,21,2,2
+"Bulgaria",FALSE,21,2,2
+"Cabo Verde",FALSE,21,2,2
+"Costa Rica",FALSE,21,2,2
+"Cyprus",FALSE,16,2,2
+"El Salvador",FALSE,21,2,2
+"Georgia",FALSE,21,2,2
+"Ghana",FALSE,21,2,2
+"Greece",FALSE,16,2,2
+"Guatemala",FALSE,21,2,2
+"Guyana",FALSE,20,2,1
+"Jordan",FALSE,16,2,2
+"Kazakhstan",FALSE,20,2,2
+"Lesotho",FALSE,18,2,2
+"Lithuania",FALSE,22,2,1
+"Morocco",FALSE,21,2,2
+"Mozambique",FALSE,18,2,2
+"Philippines",TRUE,21,2,2
+"Romania",FALSE,20,2,2
+"Rwanda",FALSE,21,2,2
+"Slovak Republic",FALSE,21,2,2
+"Spain",FALSE,16,2,2
+"St. Vincent and the Grenadines",FALSE,19,2,2
+"Suriname",FALSE,18,2,2
+"Thailand",TRUE,21,2,2
+"Togo",FALSE,16,2,2
+"Uganda",FALSE,20,2,2
+"Uruguay",FALSE,18,2,2
+"Zambia",FALSE,20,2,2
+"Albania",FALSE,22,1,1
+"Bhutan",FALSE,22,1,1
+"Cambodia",FALSE,22,1,1
+"Egypt, Arab Rep.",FALSE,20,1,1
+"Ethiopia",FALSE,21,1,1
+"India",FALSE,22,1,1
+"Indonesia",TRUE,22,1,1
+"Korea",TRUE,22,1,1
+"Lao PDR",FALSE,22,1,1
+"Mauritius",FALSE,22,1,1
+"Nigeria",FALSE,17,1,1
+"Poland",FALSE,22,1,1
+"Tanzania",FALSE,22,1,1
+"Bangladesh",FALSE,23,0,0
+"China",TRUE,23,0,0
+"Tajikistan",FALSE,23,0,0
+"Viet Nam",TRUE,23,0,0

@@ -1,0 +1,11 @@
+"Step","Observations","Onsets","Economies"
+"Full panel",3768,508,157
+"Eligible years (growth at t-1 non-negative)",2784,508,157
+"RQ1: complete data at all horizons",2514,462,157
+"RQ1 main: no documented break in outcome window",2505,459,157
+"RQ2 main: public financing share at t-2 available",2381,433,157
+"Sensitivity: no extreme annual change in window",2341,428,157
+"Sensitivity: anchor years to 2017",2107,318,157
+"Sensitivity: clean comparison years",1867,459,157
+"Sensitivity: matched sample, share at t-2 and t-3",2266,418,157
+"Placebo sample",2263,418,157

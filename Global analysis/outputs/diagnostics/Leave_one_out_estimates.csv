@@ -1,0 +1,629 @@
+"RQ","Outcome","Term","Dropped_id","Dropped_economy","Onsets_dropped","Estimate"
+"RQ1","ghe","contraction_onset",1,"Russia",3,-7.06631218479497
+"RQ1","ghe","contraction_onset",2,"China",0,-7.17704059596812
+"RQ1","ghe","contraction_onset",3,"VietNam",0,-7.19225566117214
+"RQ1","ghe","contraction_onset",4,"Thailand",2,-7.17602827070716
+"RQ1","ghe","contraction_onset",5,"Malaysia",3,-7.22373617768821
+"RQ1","ghe","contraction_onset",6,"Singapore",3,-7.09288937414575
+"RQ1","ghe","contraction_onset",7,"Korea",1,-7.16958746787396
+"RQ1","ghe","contraction_onset",8,"Japan",4,-7.29755307364826
+"RQ1","ghe","contraction_onset",9,"Philippines",2,-7.13526690734186
+"RQ1","ghe","contraction_onset",10,"BruneiDarussalam",6,-7.47849156200763
+"RQ1","ghe","contraction_onset",11,"PapuaNewGuinea",4,-7.2839820089242
+"RQ1","ghe","contraction_onset",12,"Indonesia",1,-7.21040607056246
+"RQ1","ghe","contraction_onset",13,"Australia",2,-7.1613588882087
+"RQ1","ghe","contraction_onset",14,"NewZealand",2,-7.1947775581216
+"RQ1","ghe","contraction_onset",15,"Canada",3,-7.21230630716166
+"RQ1","ghe","contraction_onset",16,"UnitedStates",3,-7.20520827273799
+"RQ1","ghe","contraction_onset",17,"Mexico",4,-7.23932220717411
+"RQ1","ghe","contraction_onset",18,"Peru",2,-7.11039161400165
+"RQ1","ghe","contraction_onset",19,"Chile",3,-7.14605527108621
+"RQ1","ghe","contraction_onset",20,"Albania",1,-7.16992316930642
+"RQ1","ghe","contraction_onset",21,"Algeria",2,-7.07589997610417
+"RQ1","ghe","contraction_onset",22,"Angola",4,-7.21027198306676
+"RQ1","ghe","contraction_onset",23,"Argentina",5,-6.9044108510266
+"RQ1","ghe","contraction_onset",24,"Armenia",2,-7.14776565047803
+"RQ1","ghe","contraction_onset",25,"Austria",3,-7.18539933365553
+"RQ1","ghe","contraction_onset",26,"Azerbaijan",3,-7.03427286959784
+"RQ1","ghe","contraction_onset",27,"Bahamas, The",6,-7.22349676871147
+"RQ1","ghe","contraction_onset",28,"Bahrain",4,-7.10963675079208
+"RQ1","ghe","contraction_onset",29,"Bangladesh",0,-7.13139355271282
+"RQ1","ghe","contraction_onset",30,"Barbados",5,-7.25793711879469
+"RQ1","ghe","contraction_onset",31,"Belarus",2,-7.19756620789768
+"RQ1","ghe","contraction_onset",32,"Belgium",3,-7.19631524130333
+"RQ1","ghe","contraction_onset",33,"Belize",4,-7.25674401275826
+"RQ1","ghe","contraction_onset",34,"Benin",3,-7.22464726290992
+"RQ1","ghe","contraction_onset",35,"Bhutan",1,-7.11303800010712
+"RQ1","ghe","contraction_onset",36,"Bolivia",2,-7.12148932859232
+"RQ1","ghe","contraction_onset",37,"Bosnia and Herzegovina",2,-7.15751073532823
+"RQ1","ghe","contraction_onset",38,"Botswana",4,-7.2992302728733
+"RQ1","ghe","contraction_onset",39,"Brazil",4,-7.15494768355162
+"RQ1","ghe","contraction_onset",40,"Bulgaria",2,-7.13806308379652
+"RQ1","ghe","contraction_onset",41,"Burkina Faso",2,-7.1170525383595
+"RQ1","ghe","contraction_onset",42,"Burundi",6,-7.31839691425428
+"RQ1","ghe","contraction_onset",43,"Cabo Verde",2,-7.19455300111676
+"RQ1","ghe","contraction_onset",44,"Cambodia",1,-7.08028492280633
+"RQ1","ghe","contraction_onset",45,"Cameroon",3,-7.06638866887248
+"RQ1","ghe","contraction_onset",46,"Central African Republic",5,-6.47552951187397
+"RQ1","ghe","contraction_onset",47,"Chad",5,-6.7744256044446
+"RQ1","ghe","contraction_onset",48,"Colombia",3,-7.17662403789018
+"RQ1","ghe","contraction_onset",49,"Comoros",4,-6.55989055755582
+"RQ1","ghe","contraction_onset",50,"Congo, Dem. Rep.",4,-7.09554203687811
+"RQ1","ghe","contraction_onset",51,"Congo, Rep.",6,-7.10562531655035
+"RQ1","ghe","contraction_onset",52,"Costa Rica",2,-7.17582994088762
+"RQ1","ghe","contraction_onset",53,"Côte d'Ivoire",4,-7.26246212306008
+"RQ1","ghe","contraction_onset",54,"Croatia",3,-7.08864689413544
+"RQ1","ghe","contraction_onset",55,"Cyprus",2,-7.22320432982235
+"RQ1","ghe","contraction_onset",56,"Czechia",3,-7.15370421749383
+"RQ1","ghe","contraction_onset",57,"Denmark",3,-7.18683863646965
+"RQ1","ghe","contraction_onset",58,"Dominican Republic",3,-7.16463038830468
+"RQ1","ghe","contraction_onset",59,"Ecuador",3,-7.03524823147721
+"RQ1","ghe","contraction_onset",60,"Egypt, Arab Rep.",1,-7.07381677776204
+"RQ1","ghe","contraction_onset",61,"El Salvador",2,-7.21339150276296
+"RQ1","ghe","contraction_onset",62,"Equatorial Guinea",2,-6.96905058202944
+"RQ1","ghe","contraction_onset",63,"Estonia",2,-7.12488509426127
+"RQ1","ghe","contraction_onset",64,"Eswatini",2,-7.1204946332007
+"RQ1","ghe","contraction_onset",65,"Ethiopia",1,-6.962322763878
+"RQ1","ghe","contraction_onset",66,"Fiji",4,-7.03568896412246
+"RQ1","ghe","contraction_onset",67,"Finland",3,-7.1538479724993
+"RQ1","ghe","contraction_onset",68,"France",3,-7.19007952361092
+"RQ1","ghe","contraction_onset",69,"Gabon",3,-7.18290227878554
+"RQ1","ghe","contraction_onset",70,"Gambia, The",6,-6.79576428309778
+"RQ1","ghe","contraction_onset",71,"Georgia",2,-7.06579985882777
+"RQ1","ghe","contraction_onset",72,"Germany",3,-7.15838505287269
+"RQ1","ghe","contraction_onset",73,"Ghana",2,-7.14966972209166
+"RQ1","ghe","contraction_onset",74,"Greece",2,-7.16183532211075
+"RQ1","ghe","contraction_onset",75,"Guatemala",2,-7.14107439777186
+"RQ1","ghe","contraction_onset",76,"Guinea-Bissau",4,-6.93898617840061
+"RQ1","ghe","contraction_onset",77,"Guyana",1,-6.98134308862734
+"RQ1","ghe","contraction_onset",78,"Haiti",5,-6.92375691336414
+"RQ1","ghe","contraction_onset",79,"Honduras",3,-7.1412131421354
+"RQ1","ghe","contraction_onset",80,"Hungary",3,-7.13748828405891
+"RQ1","ghe","contraction_onset",81,"Iceland",3,-7.1361458100289
+"RQ1","ghe","contraction_onset",82,"India",1,-7.16554149640815
+"RQ1","ghe","contraction_onset",83,"Iran, Islamic Rep.",4,-7.10884753556228
+"RQ1","ghe","contraction_onset",84,"Ireland",3,-7.14915561473117
+"RQ1","ghe","contraction_onset",85,"Israel",3,-7.12398964277474
+"RQ1","ghe","contraction_onset",86,"Italy",4,-7.21103126898779
+"RQ1","ghe","contraction_onset",87,"Jamaica",3,-7.19754668576958
+"RQ1","ghe","contraction_onset",88,"Jordan",2,-7.06197161565252
+"RQ1","ghe","contraction_onset",89,"Kazakhstan",2,-7.15205723357116
+"RQ1","ghe","contraction_onset",90,"Kenya",3,-7.1172680038553
+"RQ1","ghe","contraction_onset",91,"Kuwait",3,-7.52128035161062
+"RQ1","ghe","contraction_onset",92,"Kyrgyz Republic",5,-7.35150485441635
+"RQ1","ghe","contraction_onset",93,"Lao PDR",1,-7.11486243463689
+"RQ1","ghe","contraction_onset",94,"Latvia",2,-7.03158483429536
+"RQ1","ghe","contraction_onset",95,"Lebanon",2,-7.15561399642625
+"RQ1","ghe","contraction_onset",96,"Lesotho",2,-7.23632281643417
+"RQ1","ghe","contraction_onset",97,"Liberia",4,-7.10371434675647
+"RQ1","ghe","contraction_onset",98,"Libya",5,-7.11270449861626
+"RQ1","ghe","contraction_onset",99,"Lithuania",1,-7.16253662685151
+"RQ1","ghe","contraction_onset",100,"Luxembourg",5,-7.13314799358023
+"RQ1","ghe","contraction_onset",101,"Madagascar",4,-7.63491584576424
+"RQ1","ghe","contraction_onset",102,"Malawi",3,-7.21299255440848
+"RQ1","ghe","contraction_onset",103,"Maldives",5,-7.20173878406206
+"RQ1","ghe","contraction_onset",104,"Mali",5,-7.09092889766452
+"RQ1","ghe","contraction_onset",105,"Malta",4,-7.2760272432497
+"RQ1","ghe","contraction_onset",106,"Mauritius",1,-7.06205258592976
+"RQ1","ghe","contraction_onset",107,"Moldova",3,-7.08639339377306
+"RQ1","ghe","contraction_onset",108,"Mongolia",3,-7.09945813945667
+"RQ1","ghe","contraction_onset",109,"Morocco",2,-7.15431056109349
+"RQ1","ghe","contraction_onset",110,"Mozambique",2,-7.12355694615243
+"RQ1","ghe","contraction_onset",111,"Namibia",3,-7.18299340459765
+"RQ1","ghe","contraction_onset",112,"Nepal",3,-7.27524906780653
+"RQ1","ghe","contraction_onset",113,"Netherlands",4,-7.17912205857919
+"RQ1","ghe","contraction_onset",114,"Nicaragua",3,-7.00642588294425
+"RQ1","ghe","contraction_onset",115,"Niger",5,-7.0294503122497
+"RQ1","ghe","contraction_onset",116,"Nigeria",1,-7.09040961671152
+"RQ1","ghe","contraction_onset",117,"North Macedonia",3,-7.15921562119856
+"RQ1","ghe","contraction_onset",118,"Norway",2,-7.14250310210538
+"RQ1","ghe","contraction_onset",119,"Oman",3,-7.01592395566568
+"RQ1","ghe","contraction_onset",120,"Pakistan",3,-7.31344205039024
+"RQ1","ghe","contraction_onset",121,"Panama",3,-7.10454954445434
+"RQ1","ghe","contraction_onset",122,"Paraguay",3,-7.32690074337027
+"RQ1","ghe","contraction_onset",123,"Poland",1,-7.19286211372936
+"RQ1","ghe","contraction_onset",124,"Portugal",4,-7.13508704885241
+"RQ1","ghe","contraction_onset",125,"Qatar",4,-7.48682661462523
+"RQ1","ghe","contraction_onset",126,"Romania",2,-7.03866400034369
+"RQ1","ghe","contraction_onset",127,"Rwanda",2,-7.38191743758753
+"RQ1","ghe","contraction_onset",128,"Samoa",5,-7.29110880786425
+"RQ1","ghe","contraction_onset",129,"São Tomé and Principe",3,-7.22621238759106
+"RQ1","ghe","contraction_onset",130,"Saudi Arabia",6,-7.10858480790565
+"RQ1","ghe","contraction_onset",131,"Senegal",5,-7.17883119887541
+"RQ1","ghe","contraction_onset",132,"Serbia",3,-7.05963108020352
+"RQ1","ghe","contraction_onset",133,"Sierra Leone",3,-7.15305870587363
+"RQ1","ghe","contraction_onset",134,"Slovak Republic",2,-7.1718626803442
+"RQ1","ghe","contraction_onset",135,"Slovenia",3,-7.13962417599404
+"RQ1","ghe","contraction_onset",136,"Solomon Islands",3,-7.30306107889242
+"RQ1","ghe","contraction_onset",137,"South Africa",3,-7.17854617193501
+"RQ1","ghe","contraction_onset",138,"Spain",2,-7.16465611883717
+"RQ1","ghe","contraction_onset",139,"Sri Lanka",2,-7.20862470816532
+"RQ1","ghe","contraction_onset",140,"St. Lucia",5,-7.17439505223987
+"RQ1","ghe","contraction_onset",141,"St. Vincent and the Grenadines",2,-7.1444862317992
+"RQ1","ghe","contraction_onset",142,"Suriname",2,-7.34771883140643
+"RQ1","ghe","contraction_onset",143,"Sweden",3,-7.17359085276754
+"RQ1","ghe","contraction_onset",144,"Switzerland",3,-7.18545483102809
+"RQ1","ghe","contraction_onset",145,"Tajikistan",0,-7.27150677424724
+"RQ1","ghe","contraction_onset",146,"Tanzania",1,-7.18507734301825
+"RQ1","ghe","contraction_onset",147,"Togo",2,-7.15644669978824
+"RQ1","ghe","contraction_onset",148,"Tonga",4,-7.13698829167582
+"RQ1","ghe","contraction_onset",149,"Trinidad and Tobago",4,-7.122387856209
+"RQ1","ghe","contraction_onset",150,"Tunisia",3,-7.1611497707519
+"RQ1","ghe","contraction_onset",151,"Türkiye",3,-7.23556148958783
+"RQ1","ghe","contraction_onset",152,"Uganda",2,-7.21128216317161
+"RQ1","ghe","contraction_onset",153,"United Arab Emirates",6,-7.25619077576288
+"RQ1","ghe","contraction_onset",154,"United Kingdom",2,-7.17145996789391
+"RQ1","ghe","contraction_onset",155,"Uruguay",2,-7.07281630835931
+"RQ1","ghe","contraction_onset",156,"Vanuatu",4,-6.67082036101777
+"RQ1","ghe","contraction_onset",157,"Zambia",2,-7.26190777115745
+"RQ1","oop","contraction_onset",1,"Russia",3,-1.65736757712459
+"RQ1","oop","contraction_onset",2,"China",0,-1.65120670181555
+"RQ1","oop","contraction_onset",3,"VietNam",0,-1.76271124769455
+"RQ1","oop","contraction_onset",4,"Thailand",2,-1.66609302184725
+"RQ1","oop","contraction_onset",5,"Malaysia",3,-1.59933058325733
+"RQ1","oop","contraction_onset",6,"Singapore",3,-1.62223294231958
+"RQ1","oop","contraction_onset",7,"Korea",1,-1.64723158693358
+"RQ1","oop","contraction_onset",8,"Japan",4,-1.65690927339575
+"RQ1","oop","contraction_onset",9,"Philippines",2,-1.66826913645274
+"RQ1","oop","contraction_onset",10,"BruneiDarussalam",6,-1.54526997378114
+"RQ1","oop","contraction_onset",11,"PapuaNewGuinea",4,-1.68211110055436
+"RQ1","oop","contraction_onset",12,"Indonesia",1,-1.6087361643211
+"RQ1","oop","contraction_onset",13,"Australia",2,-1.67225379878561
+"RQ1","oop","contraction_onset",14,"NewZealand",2,-1.67622946679024
+"RQ1","oop","contraction_onset",15,"Canada",3,-1.74884716653448
+"RQ1","oop","contraction_onset",16,"UnitedStates",3,-1.6366922135206
+"RQ1","oop","contraction_onset",17,"Mexico",4,-1.68378788660818
+"RQ1","oop","contraction_onset",18,"Peru",2,-1.65094175049983
+"RQ1","oop","contraction_onset",19,"Chile",3,-1.65734522949883
+"RQ1","oop","contraction_onset",20,"Albania",1,-1.62381729518301
+"RQ1","oop","contraction_onset",21,"Algeria",2,-1.609899725329
+"RQ1","oop","contraction_onset",22,"Angola",4,-1.7599443897074
+"RQ1","oop","contraction_onset",23,"Argentina",5,-1.48476715924319
+"RQ1","oop","contraction_onset",24,"Armenia",2,-1.55960114341173
+"RQ1","oop","contraction_onset",25,"Austria",3,-1.68035931233288
+"RQ1","oop","contraction_onset",26,"Azerbaijan",3,-1.63322975719353
+"RQ1","oop","contraction_onset",27,"Bahamas, The",6,-1.7405171727863
+"RQ1","oop","contraction_onset",28,"Bahrain",4,-1.71205256001738
+"RQ1","oop","contraction_onset",29,"Bangladesh",0,-1.63179675771572
+"RQ1","oop","contraction_onset",30,"Barbados",5,-1.67668305095718
+"RQ1","oop","contraction_onset",31,"Belarus",2,-1.55823101396912
+"RQ1","oop","contraction_onset",32,"Belgium",3,-1.66149928640908
+"RQ1","oop","contraction_onset",33,"Belize",4,-1.64196634612892
+"RQ1","oop","contraction_onset",34,"Benin",3,-1.82798604552551
+"RQ1","oop","contraction_onset",35,"Bhutan",1,-1.63112907252362
+"RQ1","oop","contraction_onset",36,"Bolivia",2,-1.60629013897909
+"RQ1","oop","contraction_onset",37,"Bosnia and Herzegovina",2,-1.57967479431428
+"RQ1","oop","contraction_onset",38,"Botswana",4,-1.64423822047272
+"RQ1","oop","contraction_onset",39,"Brazil",4,-1.63016869054692
+"RQ1","oop","contraction_onset",40,"Bulgaria",2,-1.67601474174637
+"RQ1","oop","contraction_onset",41,"Burkina Faso",2,-1.66330209248482
+"RQ1","oop","contraction_onset",42,"Burundi",6,-1.79137185032708
+"RQ1","oop","contraction_onset",43,"Cabo Verde",2,-1.67787541364524
+"RQ1","oop","contraction_onset",44,"Cambodia",1,-1.55704164732438
+"RQ1","oop","contraction_onset",45,"Cameroon",3,-1.65627129145465
+"RQ1","oop","contraction_onset",46,"Central African Republic",5,-1.42192010613892
+"RQ1","oop","contraction_onset",47,"Chad",5,-1.73572008942219
+"RQ1","oop","contraction_onset",48,"Colombia",3,-1.58519321288991
+"RQ1","oop","contraction_onset",49,"Comoros",4,-1.6696900794261
+"RQ1","oop","contraction_onset",50,"Congo, Dem. Rep.",4,-1.72620426536668
+"RQ1","oop","contraction_onset",51,"Congo, Rep.",6,-1.91573703829025
+"RQ1","oop","contraction_onset",52,"Costa Rica",2,-1.668903872505
+"RQ1","oop","contraction_onset",53,"Côte d'Ivoire",4,-1.69434269929817
+"RQ1","oop","contraction_onset",54,"Croatia",3,-1.49471758506133
+"RQ1","oop","contraction_onset",55,"Cyprus",2,-1.61420227570361
+"RQ1","oop","contraction_onset",56,"Czechia",3,-1.6137869346952
+"RQ1","oop","contraction_onset",57,"Denmark",3,-1.63574856485826
+"RQ1","oop","contraction_onset",58,"Dominican Republic",3,-1.65042503354999
+"RQ1","oop","contraction_onset",59,"Ecuador",3,-1.73020044160274
+"RQ1","oop","contraction_onset",60,"Egypt, Arab Rep.",1,-1.6606478427045
+"RQ1","oop","contraction_onset",61,"El Salvador",2,-1.6527092575006
+"RQ1","oop","contraction_onset",62,"Equatorial Guinea",2,-1.6639262357283
+"RQ1","oop","contraction_onset",63,"Estonia",2,-1.60719899734695
+"RQ1","oop","contraction_onset",64,"Eswatini",2,-1.69153149860323
+"RQ1","oop","contraction_onset",65,"Ethiopia",1,-1.52437140469292
+"RQ1","oop","contraction_onset",66,"Fiji",4,-2.09847738545082
+"RQ1","oop","contraction_onset",67,"Finland",3,-1.6592010057416
+"RQ1","oop","contraction_onset",68,"France",3,-1.71402318052306
+"RQ1","oop","contraction_onset",69,"Gabon",3,-1.36397891647365
+"RQ1","oop","contraction_onset",70,"Gambia, The",6,-1.34724225975711
+"RQ1","oop","contraction_onset",71,"Georgia",2,-1.65369932957791
+"RQ1","oop","contraction_onset",72,"Germany",3,-1.6711378704318
+"RQ1","oop","contraction_onset",73,"Ghana",2,-1.23315950192648
+"RQ1","oop","contraction_onset",74,"Greece",2,-1.58551002410451
+"RQ1","oop","contraction_onset",75,"Guatemala",2,-1.66103934665947
+"RQ1","oop","contraction_onset",76,"Guinea-Bissau",4,-1.88714362850286
+"RQ1","oop","contraction_onset",77,"Guyana",1,-1.59928128778816
+"RQ1","oop","contraction_onset",78,"Haiti",5,-1.64989513253334
+"RQ1","oop","contraction_onset",79,"Honduras",3,-1.65821848960993
+"RQ1","oop","contraction_onset",80,"Hungary",3,-1.63777511416463
+"RQ1","oop","contraction_onset",81,"Iceland",3,-1.68078162221865
+"RQ1","oop","contraction_onset",82,"India",1,-1.65005650448851
+"RQ1","oop","contraction_onset",83,"Iran, Islamic Rep.",4,-1.48941608141317
+"RQ1","oop","contraction_onset",84,"Ireland",3,-1.65010471848736
+"RQ1","oop","contraction_onset",85,"Israel",3,-1.60772416209141
+"RQ1","oop","contraction_onset",86,"Italy",4,-1.6444718655259
+"RQ1","oop","contraction_onset",87,"Jamaica",3,-1.58343892690471
+"RQ1","oop","contraction_onset",88,"Jordan",2,-1.89564944256592
+"RQ1","oop","contraction_onset",89,"Kazakhstan",2,-1.72415061406582
+"RQ1","oop","contraction_onset",90,"Kenya",3,-1.65893174491018
+"RQ1","oop","contraction_onset",91,"Kuwait",3,-1.84266394981367
+"RQ1","oop","contraction_onset",92,"Kyrgyz Republic",5,-2.08841659267169
+"RQ1","oop","contraction_onset",93,"Lao PDR",1,-1.46677941866371
+"RQ1","oop","contraction_onset",94,"Latvia",2,-1.54679568084208
+"RQ1","oop","contraction_onset",95,"Lebanon",2,-1.65211326697329
+"RQ1","oop","contraction_onset",96,"Lesotho",2,-1.68354755812865
+"RQ1","oop","contraction_onset",97,"Liberia",4,-1.92321215425677
+"RQ1","oop","contraction_onset",98,"Libya",5,-1.72239598643496
+"RQ1","oop","contraction_onset",99,"Lithuania",1,-1.6544472741935
+"RQ1","oop","contraction_onset",100,"Luxembourg",5,-1.69648095376996
+"RQ1","oop","contraction_onset",101,"Madagascar",4,-1.58677257235353
+"RQ1","oop","contraction_onset",102,"Malawi",3,-1.74826727554138
+"RQ1","oop","contraction_onset",103,"Maldives",5,-1.53628088224423
+"RQ1","oop","contraction_onset",104,"Mali",5,-1.61933456036698
+"RQ1","oop","contraction_onset",105,"Malta",4,-1.64116428247257
+"RQ1","oop","contraction_onset",106,"Mauritius",1,-1.67010146642737
+"RQ1","oop","contraction_onset",107,"Moldova",3,-1.56291629472308
+"RQ1","oop","contraction_onset",108,"Mongolia",3,-1.74383043586001
+"RQ1","oop","contraction_onset",109,"Morocco",2,-1.6145504250691
+"RQ1","oop","contraction_onset",110,"Mozambique",2,-1.62125910759285
+"RQ1","oop","contraction_onset",111,"Namibia",3,-1.72634872802893
+"RQ1","oop","contraction_onset",112,"Nepal",3,-1.58797688281267
+"RQ1","oop","contraction_onset",113,"Netherlands",4,-1.68380885010164
+"RQ1","oop","contraction_onset",114,"Nicaragua",3,-1.59689795056707
+"RQ1","oop","contraction_onset",115,"Niger",5,-1.70842098804949
+"RQ1","oop","contraction_onset",116,"Nigeria",1,-1.51548461902682
+"RQ1","oop","contraction_onset",117,"North Macedonia",3,-1.49056325995003
+"RQ1","oop","contraction_onset",118,"Norway",2,-1.6216873933831
+"RQ1","oop","contraction_onset",119,"Oman",3,-1.45638612366209
+"RQ1","oop","contraction_onset",120,"Pakistan",3,-1.46936926378915
+"RQ1","oop","contraction_onset",121,"Panama",3,-1.62406901243018
+"RQ1","oop","contraction_onset",122,"Paraguay",3,-1.60850962511894
+"RQ1","oop","contraction_onset",123,"Poland",1,-1.65335868271856
+"RQ1","oop","contraction_onset",124,"Portugal",4,-1.65917217620934
+"RQ1","oop","contraction_onset",125,"Qatar",4,-1.86082785175079
+"RQ1","oop","contraction_onset",126,"Romania",2,-1.64737160420347
+"RQ1","oop","contraction_onset",127,"Rwanda",2,-1.8526663142934
+"RQ1","oop","contraction_onset",128,"Samoa",5,-1.68392862571103
+"RQ1","oop","contraction_onset",129,"São Tomé and Principe",3,-1.74604657038266
+"RQ1","oop","contraction_onset",130,"Saudi Arabia",6,-1.87527451499445
+"RQ1","oop","contraction_onset",131,"Senegal",5,-1.65846537142935
+"RQ1","oop","contraction_onset",132,"Serbia",3,-1.57537605804479
+"RQ1","oop","contraction_onset",133,"Sierra Leone",3,-1.56695311123544
+"RQ1","oop","contraction_onset",134,"Slovak Republic",2,-1.75571976672567
+"RQ1","oop","contraction_onset",135,"Slovenia",3,-1.66975191738614
+"RQ1","oop","contraction_onset",136,"Solomon Islands",3,-1.61347373024212
+"RQ1","oop","contraction_onset",137,"South Africa",3,-1.76176557252168
+"RQ1","oop","contraction_onset",138,"Spain",2,-1.66406896487165
+"RQ1","oop","contraction_onset",139,"Sri Lanka",2,-1.62603224243016
+"RQ1","oop","contraction_onset",140,"St. Lucia",5,-1.75098937312383
+"RQ1","oop","contraction_onset",141,"St. Vincent and the Grenadines",2,-1.64559705955487
+"RQ1","oop","contraction_onset",142,"Suriname",2,-1.51457098801917
+"RQ1","oop","contraction_onset",143,"Sweden",3,-1.66764759935471
+"RQ1","oop","contraction_onset",144,"Switzerland",3,-1.62790483523454
+"RQ1","oop","contraction_onset",145,"Tajikistan",0,-1.7271861999954
+"RQ1","oop","contraction_onset",146,"Tanzania",1,-1.66917770818568
+"RQ1","oop","contraction_onset",147,"Togo",2,-1.5782723512674
+"RQ1","oop","contraction_onset",148,"Tonga",4,-1.5993279335385
+"RQ1","oop","contraction_onset",149,"Trinidad and Tobago",4,-1.62511791657132
+"RQ1","oop","contraction_onset",150,"Tunisia",3,-1.66207158705654
+"RQ1","oop","contraction_onset",151,"Türkiye",3,-1.38144698092729
+"RQ1","oop","contraction_onset",152,"Uganda",2,-1.7079853281226
+"RQ1","oop","contraction_onset",153,"United Arab Emirates",6,-1.61542310843022
+"RQ1","oop","contraction_onset",154,"United Kingdom",2,-1.6370713049063
+"RQ1","oop","contraction_onset",155,"Uruguay",2,-1.65850006824404
+"RQ1","oop","contraction_onset",156,"Vanuatu",4,-1.55650697775166
+"RQ1","oop","contraction_onset",157,"Zambia",2,-1.74599262734366
+"RQ2","ghe","contraction_onset:public_c10",1,"Russia",3,0.67787838524276
+"RQ2","ghe","contraction_onset:public_c10",2,"China",0,0.67057499134311
+"RQ2","ghe","contraction_onset:public_c10",3,"VietNam",0,0.656076838091194
+"RQ2","ghe","contraction_onset:public_c10",4,"Thailand",2,0.634129094751297
+"RQ2","ghe","contraction_onset:public_c10",5,"Malaysia",2,0.660386610802232
+"RQ2","ghe","contraction_onset:public_c10",6,"Singapore",2,0.698030220008595
+"RQ2","ghe","contraction_onset:public_c10",7,"Korea",1,0.658849737496478
+"RQ2","ghe","contraction_onset:public_c10",8,"Japan",4,0.609399870890588
+"RQ2","ghe","contraction_onset:public_c10",9,"Philippines",2,0.645139961129194
+"RQ2","ghe","contraction_onset:public_c10",10,"BruneiDarussalam",5,0.5052935596776
+"RQ2","ghe","contraction_onset:public_c10",11,"PapuaNewGuinea",4,0.616749396917435
+"RQ2","ghe","contraction_onset:public_c10",12,"Indonesia",1,0.641507510501834
+"RQ2","ghe","contraction_onset:public_c10",13,"Australia",2,0.659264972575366
+"RQ2","ghe","contraction_onset:public_c10",14,"NewZealand",2,0.616600369208448
+"RQ2","ghe","contraction_onset:public_c10",15,"Canada",3,0.651579092405662
+"RQ2","ghe","contraction_onset:public_c10",16,"UnitedStates",2,0.666768823430438
+"RQ2","ghe","contraction_onset:public_c10",17,"Mexico",3,0.664711741322706
+"RQ2","ghe","contraction_onset:public_c10",18,"Peru",1,0.665086218307447
+"RQ2","ghe","contraction_onset:public_c10",19,"Chile",3,0.681766415911795
+"RQ2","ghe","contraction_onset:public_c10",20,"Albania",1,0.674227958977578
+"RQ2","ghe","contraction_onset:public_c10",21,"Algeria",2,0.690692772358142
+"RQ2","ghe","contraction_onset:public_c10",22,"Angola",4,0.624156535444229
+"RQ2","ghe","contraction_onset:public_c10",23,"Argentina",5,0.701530679109748
+"RQ2","ghe","contraction_onset:public_c10",24,"Armenia",2,0.661475526498377
+"RQ2","ghe","contraction_onset:public_c10",25,"Austria",3,0.65078214215468
+"RQ2","ghe","contraction_onset:public_c10",26,"Azerbaijan",3,0.486111955477342
+"RQ2","ghe","contraction_onset:public_c10",27,"Bahamas, The",6,0.660383936622067
+"RQ2","ghe","contraction_onset:public_c10",28,"Bahrain",3,0.66932261175057
+"RQ2","ghe","contraction_onset:public_c10",29,"Bangladesh",0,0.663345473574766
+"RQ2","ghe","contraction_onset:public_c10",30,"Barbados",4,0.655073917599242
+"RQ2","ghe","contraction_onset:public_c10",31,"Belarus",2,0.669776647175048
+"RQ2","ghe","contraction_onset:public_c10",32,"Belgium",3,0.651398972013199
+"RQ2","ghe","contraction_onset:public_c10",33,"Belize",4,0.682034592111276
+"RQ2","ghe","contraction_onset:public_c10",34,"Benin",3,0.761476967822269
+"RQ2","ghe","contraction_onset:public_c10",35,"Bhutan",1,0.706790143027233
+"RQ2","ghe","contraction_onset:public_c10",36,"Bolivia",1,0.677156456494315
+"RQ2","ghe","contraction_onset:public_c10",37,"Bosnia and Herzegovina",2,0.669695299004408
+"RQ2","ghe","contraction_onset:public_c10",38,"Botswana",4,0.638720312106457
+"RQ2","ghe","contraction_onset:public_c10",39,"Brazil",4,0.665234958718134
+"RQ2","ghe","contraction_onset:public_c10",40,"Bulgaria",2,0.659904293406869
+"RQ2","ghe","contraction_onset:public_c10",41,"Burkina Faso",2,0.642410477824611
+"RQ2","ghe","contraction_onset:public_c10",42,"Burundi",6,0.69613018165716
+"RQ2","ghe","contraction_onset:public_c10",43,"Cabo Verde",2,0.6318299469876
+"RQ2","ghe","contraction_onset:public_c10",44,"Cambodia",1,0.626294278069564
+"RQ2","ghe","contraction_onset:public_c10",45,"Cameroon",3,0.772400664324437
+"RQ2","ghe","contraction_onset:public_c10",46,"Central African Republic",5,0.461431077963041
+"RQ2","ghe","contraction_onset:public_c10",47,"Chad",5,0.730832648410513
+"RQ2","ghe","contraction_onset:public_c10",48,"Colombia",3,0.675340400816151
+"RQ2","ghe","contraction_onset:public_c10",49,"Comoros",4,0.378074422096027
+"RQ2","ghe","contraction_onset:public_c10",50,"Congo, Dem. Rep.",4,0.678625963777957
+"RQ2","ghe","contraction_onset:public_c10",51,"Congo, Rep.",5,0.629084733986737
+"RQ2","ghe","contraction_onset:public_c10",52,"Costa Rica",2,0.666123114635173
+"RQ2","ghe","contraction_onset:public_c10",53,"Côte d'Ivoire",4,0.717662616784473
+"RQ2","ghe","contraction_onset:public_c10",54,"Croatia",3,0.7244071621331
+"RQ2","ghe","contraction_onset:public_c10",55,"Cyprus",2,0.685474852519458
+"RQ2","ghe","contraction_onset:public_c10",56,"Czechia",3,0.663536225699871
+"RQ2","ghe","contraction_onset:public_c10",57,"Denmark",3,0.662437115529914
+"RQ2","ghe","contraction_onset:public_c10",58,"Dominican Republic",3,0.633772426382702
+"RQ2","ghe","contraction_onset:public_c10",59,"Ecuador",3,0.700809738195148
+"RQ2","ghe","contraction_onset:public_c10",60,"Egypt, Arab Rep.",1,0.674204839440589
+"RQ2","ghe","contraction_onset:public_c10",61,"El Salvador",2,0.663558823811417
+"RQ2","ghe","contraction_onset:public_c10",62,"Equatorial Guinea",2,0.632115081967754
+"RQ2","ghe","contraction_onset:public_c10",63,"Estonia",2,0.688478941748289
+"RQ2","ghe","contraction_onset:public_c10",64,"Eswatini",2,0.613137469535895
+"RQ2","ghe","contraction_onset:public_c10",65,"Ethiopia",1,0.647700354264372
+"RQ2","ghe","contraction_onset:public_c10",66,"Fiji",4,0.689735442052441
+"RQ2","ghe","contraction_onset:public_c10",67,"Finland",3,0.662385832034729
+"RQ2","ghe","contraction_onset:public_c10",68,"France",3,0.648586327543055
+"RQ2","ghe","contraction_onset:public_c10",69,"Gabon",3,0.661255579205684
+"RQ2","ghe","contraction_onset:public_c10",70,"Gambia, The",6,0.49545275756411
+"RQ2","ghe","contraction_onset:public_c10",71,"Georgia",2,0.59316321459377
+"RQ2","ghe","contraction_onset:public_c10",72,"Germany",3,0.660556324046675
+"RQ2","ghe","contraction_onset:public_c10",73,"Ghana",2,0.635470125574503
+"RQ2","ghe","contraction_onset:public_c10",74,"Greece",2,0.663606048227982
+"RQ2","ghe","contraction_onset:public_c10",75,"Guatemala",2,0.657089704901903
+"RQ2","ghe","contraction_onset:public_c10",76,"Guinea-Bissau",4,0.634056271893478
+"RQ2","ghe","contraction_onset:public_c10",77,"Guyana",1,0.695065092853977
+"RQ2","ghe","contraction_onset:public_c10",78,"Haiti",5,0.465093257679414
+"RQ2","ghe","contraction_onset:public_c10",79,"Honduras",2,0.662297259990821
+"RQ2","ghe","contraction_onset:public_c10",80,"Hungary",3,0.651178686889168
+"RQ2","ghe","contraction_onset:public_c10",81,"Iceland",3,0.679339124326051
+"RQ2","ghe","contraction_onset:public_c10",82,"India",1,0.710597527932047
+"RQ2","ghe","contraction_onset:public_c10",83,"Iran, Islamic Rep.",4,0.77580279428494
+"RQ2","ghe","contraction_onset:public_c10",84,"Ireland",3,0.673366044859003
+"RQ2","ghe","contraction_onset:public_c10",85,"Israel",2,0.663914499796112
+"RQ2","ghe","contraction_onset:public_c10",86,"Italy",4,0.629015238979436
+"RQ2","ghe","contraction_onset:public_c10",87,"Jamaica",3,0.646786620034228
+"RQ2","ghe","contraction_onset:public_c10",88,"Jordan",2,0.678607506567625
+"RQ2","ghe","contraction_onset:public_c10",89,"Kazakhstan",2,0.669759970323345
+"RQ2","ghe","contraction_onset:public_c10",90,"Kenya",3,0.650641002026692
+"RQ2","ghe","contraction_onset:public_c10",91,"Kuwait",2,0.499032180613205
+"RQ2","ghe","contraction_onset:public_c10",92,"Kyrgyz Republic",5,0.693604778486153
+"RQ2","ghe","contraction_onset:public_c10",93,"Lao PDR",1,0.62481595001012
+"RQ2","ghe","contraction_onset:public_c10",94,"Latvia",2,0.665281680238469
+"RQ2","ghe","contraction_onset:public_c10",95,"Lebanon",2,0.675923151664191
+"RQ2","ghe","contraction_onset:public_c10",96,"Lesotho",2,0.645296677947057
+"RQ2","ghe","contraction_onset:public_c10",97,"Liberia",3,0.828060036918304
+"RQ2","ghe","contraction_onset:public_c10",98,"Libya",4,0.640088076056172
+"RQ2","ghe","contraction_onset:public_c10",99,"Lithuania",1,0.670561670542346
+"RQ2","ghe","contraction_onset:public_c10",100,"Luxembourg",5,0.68362914121062
+"RQ2","ghe","contraction_onset:public_c10",101,"Madagascar",4,0.775400170292286
+"RQ2","ghe","contraction_onset:public_c10",102,"Malawi",3,0.590658984687788
+"RQ2","ghe","contraction_onset:public_c10",103,"Maldives",4,0.663125805745456
+"RQ2","ghe","contraction_onset:public_c10",104,"Mali",5,0.659290259359144
+"RQ2","ghe","contraction_onset:public_c10",105,"Malta",3,0.629320091465352
+"RQ2","ghe","contraction_onset:public_c10",106,"Mauritius",1,0.658863355049057
+"RQ2","ghe","contraction_onset:public_c10",107,"Moldova",3,0.634953492129638
+"RQ2","ghe","contraction_onset:public_c10",108,"Mongolia",3,0.699439048288048
+"RQ2","ghe","contraction_onset:public_c10",109,"Morocco",2,0.680472182647397
+"RQ2","ghe","contraction_onset:public_c10",110,"Mozambique",2,0.631770559179685
+"RQ2","ghe","contraction_onset:public_c10",111,"Namibia",2,0.662837995145452
+"RQ2","ghe","contraction_onset:public_c10",112,"Nepal",3,0.779267674315568
+"RQ2","ghe","contraction_onset:public_c10",113,"Netherlands",4,0.655717663897865
+"RQ2","ghe","contraction_onset:public_c10",114,"Nicaragua",3,0.661902767250915
+"RQ2","ghe","contraction_onset:public_c10",115,"Niger",5,0.595811905011676
+"RQ2","ghe","contraction_onset:public_c10",116,"Nigeria",1,0.603417595648179
+"RQ2","ghe","contraction_onset:public_c10",117,"North Macedonia",2,0.674277775248589
+"RQ2","ghe","contraction_onset:public_c10",118,"Norway",2,0.710805349794987
+"RQ2","ghe","contraction_onset:public_c10",119,"Oman",3,0.734708152069064
+"RQ2","ghe","contraction_onset:public_c10",120,"Pakistan",3,0.705642319801941
+"RQ2","ghe","contraction_onset:public_c10",121,"Panama",2,0.66096978321962
+"RQ2","ghe","contraction_onset:public_c10",122,"Paraguay",3,0.723283726292424
+"RQ2","ghe","contraction_onset:public_c10",123,"Poland",1,0.650192637078065
+"RQ2","ghe","contraction_onset:public_c10",124,"Portugal",4,0.66376090928506
+"RQ2","ghe","contraction_onset:public_c10",125,"Qatar",3,0.593445473708004
+"RQ2","ghe","contraction_onset:public_c10",126,"Romania",2,0.751123043061244
+"RQ2","ghe","contraction_onset:public_c10",127,"Rwanda",2,0.76928646305505
+"RQ2","ghe","contraction_onset:public_c10",128,"Samoa",5,0.660402673619344
+"RQ2","ghe","contraction_onset:public_c10",129,"São Tomé and Principe",3,0.765894034701428
+"RQ2","ghe","contraction_onset:public_c10",130,"Saudi Arabia",5,0.656291485825429
+"RQ2","ghe","contraction_onset:public_c10",131,"Senegal",5,0.654598417046411
+"RQ2","ghe","contraction_onset:public_c10",132,"Serbia",3,0.685001212985184
+"RQ2","ghe","contraction_onset:public_c10",133,"Sierra Leone",3,0.807450322996919
+"RQ2","ghe","contraction_onset:public_c10",134,"Slovak Republic",2,0.672604262759599
+"RQ2","ghe","contraction_onset:public_c10",135,"Slovenia",3,0.664785243593364
+"RQ2","ghe","contraction_onset:public_c10",136,"Solomon Islands",3,0.624457616455625
+"RQ2","ghe","contraction_onset:public_c10",137,"South Africa",3,0.663043815861532
+"RQ2","ghe","contraction_onset:public_c10",138,"Spain",2,0.658364298019192
+"RQ2","ghe","contraction_onset:public_c10",139,"Sri Lanka",1,0.654629969989328
+"RQ2","ghe","contraction_onset:public_c10",140,"St. Lucia",5,0.659623509879054
+"RQ2","ghe","contraction_onset:public_c10",141,"St. Vincent and the Grenadines",2,0.662138836939527
+"RQ2","ghe","contraction_onset:public_c10",142,"Suriname",2,0.707150039866047
+"RQ2","ghe","contraction_onset:public_c10",143,"Sweden",3,0.664665708736404
+"RQ2","ghe","contraction_onset:public_c10",144,"Switzerland",3,0.678107969400317
+"RQ2","ghe","contraction_onset:public_c10",145,"Tajikistan",0,0.646864482738486
+"RQ2","ghe","contraction_onset:public_c10",146,"Tanzania",1,0.550973837493101
+"RQ2","ghe","contraction_onset:public_c10",147,"Togo",2,0.645156940785585
+"RQ2","ghe","contraction_onset:public_c10",148,"Tonga",4,0.668016375850845
+"RQ2","ghe","contraction_onset:public_c10",149,"Trinidad and Tobago",4,0.657746245242915
+"RQ2","ghe","contraction_onset:public_c10",150,"Tunisia",3,0.662010006040473
+"RQ2","ghe","contraction_onset:public_c10",151,"Türkiye",2,0.658488334467962
+"RQ2","ghe","contraction_onset:public_c10",152,"Uganda",2,0.763022020052275
+"RQ2","ghe","contraction_onset:public_c10",153,"United Arab Emirates",5,0.643048397383761
+"RQ2","ghe","contraction_onset:public_c10",154,"United Kingdom",2,0.643345409885605
+"RQ2","ghe","contraction_onset:public_c10",155,"Uruguay",2,0.681275098600872
+"RQ2","ghe","contraction_onset:public_c10",156,"Vanuatu",3,0.675991532426089
+"RQ2","ghe","contraction_onset:public_c10",157,"Zambia",2,0.702034387406152
+"RQ2","oop","contraction_onset:public_c10",1,"Russia",3,0.14202352164122
+"RQ2","oop","contraction_onset:public_c10",2,"China",0,0.127323851863737
+"RQ2","oop","contraction_onset:public_c10",3,"VietNam",0,0.122881848745692
+"RQ2","oop","contraction_onset:public_c10",4,"Thailand",2,0.0862372124447249
+"RQ2","oop","contraction_onset:public_c10",5,"Malaysia",2,0.133425386155138
+"RQ2","oop","contraction_onset:public_c10",6,"Singapore",2,0.134394229805947
+"RQ2","oop","contraction_onset:public_c10",7,"Korea",1,0.133015597366145
+"RQ2","oop","contraction_onset:public_c10",8,"Japan",4,0.136564984818188
+"RQ2","oop","contraction_onset:public_c10",9,"Philippines",2,0.128933541818751
+"RQ2","oop","contraction_onset:public_c10",10,"BruneiDarussalam",5,0.147102683787024
+"RQ2","oop","contraction_onset:public_c10",11,"PapuaNewGuinea",4,0.123845387547896
+"RQ2","oop","contraction_onset:public_c10",12,"Indonesia",1,0.126677164048826
+"RQ2","oop","contraction_onset:public_c10",13,"Australia",2,0.118777911822492
+"RQ2","oop","contraction_onset:public_c10",14,"NewZealand",2,0.122433093168281
+"RQ2","oop","contraction_onset:public_c10",15,"Canada",3,0.104451264708612
+"RQ2","oop","contraction_onset:public_c10",16,"UnitedStates",2,0.134100618276079
+"RQ2","oop","contraction_onset:public_c10",17,"Mexico",3,0.126263624786631
+"RQ2","oop","contraction_onset:public_c10",18,"Peru",1,0.129426035109726
+"RQ2","oop","contraction_onset:public_c10",19,"Chile",3,0.145239951425701
+"RQ2","oop","contraction_onset:public_c10",20,"Albania",1,0.141715226123613
+"RQ2","oop","contraction_onset:public_c10",21,"Algeria",2,0.145531878938382
+"RQ2","oop","contraction_onset:public_c10",22,"Angola",4,0.115026780780166
+"RQ2","oop","contraction_onset:public_c10",23,"Argentina",5,0.173467516304166
+"RQ2","oop","contraction_onset:public_c10",24,"Armenia",2,0.0873313693464208
+"RQ2","oop","contraction_onset:public_c10",25,"Austria",3,0.126072944039821
+"RQ2","oop","contraction_onset:public_c10",26,"Azerbaijan",3,0.0735125042147025
+"RQ2","oop","contraction_onset:public_c10",27,"Bahamas, The",6,0.141840502598473
+"RQ2","oop","contraction_onset:public_c10",28,"Bahrain",3,0.128243853920106
+"RQ2","oop","contraction_onset:public_c10",29,"Bangladesh",0,0.138769079667237
+"RQ2","oop","contraction_onset:public_c10",30,"Barbados",4,0.135217776902851
+"RQ2","oop","contraction_onset:public_c10",31,"Belarus",2,0.164720311377613
+"RQ2","oop","contraction_onset:public_c10",32,"Belgium",3,0.132089019647729
+"RQ2","oop","contraction_onset:public_c10",33,"Belize",4,0.121548985697385
+"RQ2","oop","contraction_onset:public_c10",34,"Benin",3,0.176853910144426
+"RQ2","oop","contraction_onset:public_c10",35,"Bhutan",1,0.104448777256649
+"RQ2","oop","contraction_onset:public_c10",36,"Bolivia",1,0.144205924849547
+"RQ2","oop","contraction_onset:public_c10",37,"Bosnia and Herzegovina",2,0.130622049691831
+"RQ2","oop","contraction_onset:public_c10",38,"Botswana",4,0.145641296973153
+"RQ2","oop","contraction_onset:public_c10",39,"Brazil",4,0.141773262745943
+"RQ2","oop","contraction_onset:public_c10",40,"Bulgaria",2,0.134236391342184
+"RQ2","oop","contraction_onset:public_c10",41,"Burkina Faso",2,0.167826817100512
+"RQ2","oop","contraction_onset:public_c10",42,"Burundi",6,0.179511999399799
+"RQ2","oop","contraction_onset:public_c10",43,"Cabo Verde",2,0.102039867643721
+"RQ2","oop","contraction_onset:public_c10",44,"Cambodia",1,0.0822887573726994
+"RQ2","oop","contraction_onset:public_c10",45,"Cameroon",3,0.15189246034274
+"RQ2","oop","contraction_onset:public_c10",46,"Central African Republic",5,-0.0314216140866454
+"RQ2","oop","contraction_onset:public_c10",47,"Chad",5,0.227571603412342
+"RQ2","oop","contraction_onset:public_c10",48,"Colombia",3,0.203414235570468
+"RQ2","oop","contraction_onset:public_c10",49,"Comoros",4,0.135735475472402
+"RQ2","oop","contraction_onset:public_c10",50,"Congo, Dem. Rep.",4,0.0870479100385348
+"RQ2","oop","contraction_onset:public_c10",51,"Congo, Rep.",5,0.177575590796367
+"RQ2","oop","contraction_onset:public_c10",52,"Costa Rica",2,0.126365538961268
+"RQ2","oop","contraction_onset:public_c10",53,"Côte d'Ivoire",4,0.206248177543661
+"RQ2","oop","contraction_onset:public_c10",54,"Croatia",3,0.28171017947021
+"RQ2","oop","contraction_onset:public_c10",55,"Cyprus",2,0.104706279999539
+"RQ2","oop","contraction_onset:public_c10",56,"Czechia",3,0.175134833757264
+"RQ2","oop","contraction_onset:public_c10",57,"Denmark",3,0.167674176454215
+"RQ2","oop","contraction_onset:public_c10",58,"Dominican Republic",3,0.134310579254982
+"RQ2","oop","contraction_onset:public_c10",59,"Ecuador",3,0.127283266835488
+"RQ2","oop","contraction_onset:public_c10",60,"Egypt, Arab Rep.",1,0.143034200187249
+"RQ2","oop","contraction_onset:public_c10",61,"El Salvador",2,0.129985734951497
+"RQ2","oop","contraction_onset:public_c10",62,"Equatorial Guinea",2,0.203050603564947
+"RQ2","oop","contraction_onset:public_c10",63,"Estonia",2,0.15768000480161
+"RQ2","oop","contraction_onset:public_c10",64,"Eswatini",2,0.134436189388906
+"RQ2","oop","contraction_onset:public_c10",65,"Ethiopia",1,0.13074403084351
+"RQ2","oop","contraction_onset:public_c10",66,"Fiji",4,0.0102404472102754
+"RQ2","oop","contraction_onset:public_c10",67,"Finland",3,0.124685015506837
+"RQ2","oop","contraction_onset:public_c10",68,"France",3,0.128463544751902
+"RQ2","oop","contraction_onset:public_c10",69,"Gabon",3,0.0776349448482653
+"RQ2","oop","contraction_onset:public_c10",70,"Gambia, The",6,-0.0266589303909665
+"RQ2","oop","contraction_onset:public_c10",71,"Georgia",2,0.159456023679882
+"RQ2","oop","contraction_onset:public_c10",72,"Germany",3,0.140478771653874
+"RQ2","oop","contraction_onset:public_c10",73,"Ghana",2,0.0732037580779003
+"RQ2","oop","contraction_onset:public_c10",74,"Greece",2,0.139420343053323
+"RQ2","oop","contraction_onset:public_c10",75,"Guatemala",2,0.158751237821633
+"RQ2","oop","contraction_onset:public_c10",76,"Guinea-Bissau",4,0.314980824329466
+"RQ2","oop","contraction_onset:public_c10",77,"Guyana",1,0.14614341387758
+"RQ2","oop","contraction_onset:public_c10",78,"Haiti",5,0.140249127137209
+"RQ2","oop","contraction_onset:public_c10",79,"Honduras",2,0.115955950133678
+"RQ2","oop","contraction_onset:public_c10",80,"Hungary",3,0.13057321204353
+"RQ2","oop","contraction_onset:public_c10",81,"Iceland",3,0.120043048265909
+"RQ2","oop","contraction_onset:public_c10",82,"India",1,0.145873721469877
+"RQ2","oop","contraction_onset:public_c10",83,"Iran, Islamic Rep.",4,0.180597792552269
+"RQ2","oop","contraction_onset:public_c10",84,"Ireland",3,0.131575950631227
+"RQ2","oop","contraction_onset:public_c10",85,"Israel",2,0.119623625414802
+"RQ2","oop","contraction_onset:public_c10",86,"Italy",4,0.143842727236883
+"RQ2","oop","contraction_onset:public_c10",87,"Jamaica",3,0.123875918418985
+"RQ2","oop","contraction_onset:public_c10",88,"Jordan",2,0.0952619960813749
+"RQ2","oop","contraction_onset:public_c10",89,"Kazakhstan",2,0.107890030818674
+"RQ2","oop","contraction_onset:public_c10",90,"Kenya",3,0.152267368146029
+"RQ2","oop","contraction_onset:public_c10",91,"Kuwait",2,0.0392547165245987
+"RQ2","oop","contraction_onset:public_c10",92,"Kyrgyz Republic",5,0.185387605681475
+"RQ2","oop","contraction_onset:public_c10",93,"Lao PDR",1,0.0688591541679075
+"RQ2","oop","contraction_onset:public_c10",94,"Latvia",2,0.149435388840239
+"RQ2","oop","contraction_onset:public_c10",95,"Lebanon",2,0.149322832439719
+"RQ2","oop","contraction_onset:public_c10",96,"Lesotho",2,0.132447259181399
+"RQ2","oop","contraction_onset:public_c10",97,"Liberia",3,0.492111540101689
+"RQ2","oop","contraction_onset:public_c10",98,"Libya",4,0.0910347324413233
+"RQ2","oop","contraction_onset:public_c10",99,"Lithuania",1,0.144255590836829
+"RQ2","oop","contraction_onset:public_c10",100,"Luxembourg",5,0.0923237710250628
+"RQ2","oop","contraction_onset:public_c10",101,"Madagascar",4,0.110517667406677
+"RQ2","oop","contraction_onset:public_c10",102,"Malawi",3,0.0971545019052827
+"RQ2","oop","contraction_onset:public_c10",103,"Maldives",4,0.107332386723286
+"RQ2","oop","contraction_onset:public_c10",104,"Mali",5,0.107313121593812
+"RQ2","oop","contraction_onset:public_c10",105,"Malta",3,0.147922995631643
+"RQ2","oop","contraction_onset:public_c10",106,"Mauritius",1,0.124165206203229
+"RQ2","oop","contraction_onset:public_c10",107,"Moldova",3,0.102550208940397
+"RQ2","oop","contraction_onset:public_c10",108,"Mongolia",3,0.124345132808961
+"RQ2","oop","contraction_onset:public_c10",109,"Morocco",2,0.099784679375601
+"RQ2","oop","contraction_onset:public_c10",110,"Mozambique",2,0.0992258351362187
+"RQ2","oop","contraction_onset:public_c10",111,"Namibia",2,0.161853105150414
+"RQ2","oop","contraction_onset:public_c10",112,"Nepal",3,0.128406216245362
+"RQ2","oop","contraction_onset:public_c10",113,"Netherlands",4,0.122353475465825
+"RQ2","oop","contraction_onset:public_c10",114,"Nicaragua",3,0.127148047289354
+"RQ2","oop","contraction_onset:public_c10",115,"Niger",5,0.100409594464044
+"RQ2","oop","contraction_onset:public_c10",116,"Nigeria",1,0.085771243668819
+"RQ2","oop","contraction_onset:public_c10",117,"North Macedonia",2,0.182035450728326
+"RQ2","oop","contraction_onset:public_c10",118,"Norway",2,0.18313973150211
+"RQ2","oop","contraction_onset:public_c10",119,"Oman",3,0.247600286658852
+"RQ2","oop","contraction_onset:public_c10",120,"Pakistan",3,0.000234432002262747
+"RQ2","oop","contraction_onset:public_c10",121,"Panama",2,0.121679125946277
+"RQ2","oop","contraction_onset:public_c10",122,"Paraguay",3,0.128203910268006
+"RQ2","oop","contraction_onset:public_c10",123,"Poland",1,0.130612939776211
+"RQ2","oop","contraction_onset:public_c10",124,"Portugal",4,0.139065836661069
+"RQ2","oop","contraction_onset:public_c10",125,"Qatar",3,0.0773069658752974
+"RQ2","oop","contraction_onset:public_c10",126,"Romania",2,0.136730585739979
+"RQ2","oop","contraction_onset:public_c10",127,"Rwanda",2,0.18644614355792
+"RQ2","oop","contraction_onset:public_c10",128,"Samoa",5,0.0992205704449797
+"RQ2","oop","contraction_onset:public_c10",129,"São Tomé and Principe",3,0.184153577712317
+"RQ2","oop","contraction_onset:public_c10",130,"Saudi Arabia",5,0.0299198565984138
+"RQ2","oop","contraction_onset:public_c10",131,"Senegal",5,0.158889633247941
+"RQ2","oop","contraction_onset:public_c10",132,"Serbia",3,0.167326514326773
+"RQ2","oop","contraction_onset:public_c10",133,"Sierra Leone",3,0.0945384917522046
+"RQ2","oop","contraction_onset:public_c10",134,"Slovak Republic",2,0.126830494162068
+"RQ2","oop","contraction_onset:public_c10",135,"Slovenia",3,0.12290466069966
+"RQ2","oop","contraction_onset:public_c10",136,"Solomon Islands",3,0.139410680150253
+"RQ2","oop","contraction_onset:public_c10",137,"South Africa",3,0.122938012707012
+"RQ2","oop","contraction_onset:public_c10",138,"Spain",2,0.138273061684198
+"RQ2","oop","contraction_onset:public_c10",139,"Sri Lanka",1,0.139362429279107
+"RQ2","oop","contraction_onset:public_c10",140,"St. Lucia",5,0.155877350394363
+"RQ2","oop","contraction_onset:public_c10",141,"St. Vincent and the Grenadines",2,0.131041443033216
+"RQ2","oop","contraction_onset:public_c10",142,"Suriname",2,0.167982300936861
+"RQ2","oop","contraction_onset:public_c10",143,"Sweden",3,0.128469602981101
+"RQ2","oop","contraction_onset:public_c10",144,"Switzerland",3,0.12739387503861
+"RQ2","oop","contraction_onset:public_c10",145,"Tajikistan",0,0.124694022221983
+"RQ2","oop","contraction_onset:public_c10",146,"Tanzania",1,0.122685604314234
+"RQ2","oop","contraction_onset:public_c10",147,"Togo",2,0.0966742731405426
+"RQ2","oop","contraction_onset:public_c10",148,"Tonga",4,0.167815156094325
+"RQ2","oop","contraction_onset:public_c10",149,"Trinidad and Tobago",4,0.131495074639494
+"RQ2","oop","contraction_onset:public_c10",150,"Tunisia",3,0.134101525601048
+"RQ2","oop","contraction_onset:public_c10",151,"Türkiye",2,0.175888899160888
+"RQ2","oop","contraction_onset:public_c10",152,"Uganda",2,0.12170742856807
+"RQ2","oop","contraction_onset:public_c10",153,"United Arab Emirates",5,0.144737952356612
+"RQ2","oop","contraction_onset:public_c10",154,"United Kingdom",2,0.153599429409274
+"RQ2","oop","contraction_onset:public_c10",155,"Uruguay",2,0.135712746661954
+"RQ2","oop","contraction_onset:public_c10",156,"Vanuatu",3,0.117055617372126
+"RQ2","oop","contraction_onset:public_c10",157,"Zambia",2,0.172956841629338

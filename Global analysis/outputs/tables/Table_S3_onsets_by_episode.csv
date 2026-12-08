@@ -1,0 +1,4 @@
+"episode","Onsets","Economies","Growth at onset, median [IQR]","Onsets below -1%","Onsets below -5%"
+"GFC",100,100,"-2.2 [-4.5, -0.9]",73,19
+"COVID",106,106,"-4.3 [-8.2, -2.5]",96,46
+"Other",253,119,"-1.2 [-2.6, -0.4]",142,24

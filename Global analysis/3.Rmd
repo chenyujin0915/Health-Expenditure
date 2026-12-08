@@ -1,0 +1,470 @@
+---
+title: "Diagnostic analysis: health spending after economic contractions"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE)
+```
+
+## Scope
+
+Four diagnostics are kept because each supports a specific modelling
+choice reported in the paper:
+
+1. Fixed-effects-adjusted VIF: the coefficients of interest are estimable
+   after economy and year fixed effects (Supplementary table).
+2. Residual dependence: within-economy serial correlation and
+   cross-sectional dependence justify economy-clustered CR2 errors and the
+   Driscoll-Kraay sensitivity analysis (Supplementary table).
+3. Placebo pre-trend tests: no differential spending change before onset
+   (main text, sensitivity table).
+4. Leave-one-economy-out estimates: no single economy drives the h = 2
+   coefficients (Supplementary figure).
+
+Sample support, overlap of the public financing share and distributions
+are reported in `descriptive_analysis_revised.Rmd`.
+
+## 0. Settings
+
+```{r settings}
+input_rds <- "analysis_data_WDI_health_panel_2000_2023_157_economies.rds"
+# input_rds <- "analysis_data_data.rds"   # 19-economy APEC panel
+
+output_dir <- "outputs/diagnostics"
+dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
+
+# Minimum shared years for a pairwise residual correlation (Pesaran CD)
+min_shared_years <- 8L
+```
+
+## 1. Packages, samples and model functions
+
+```{r load}
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(clubSandwich)
+
+analysis_data <- readRDS(input_rds)
+n_econ <- n_distinct(analysis_data$id)
+
+data_rq1 <- analysis_data %>% filter(rq1_main) %>% arrange(id, year)
+data_rq2 <- analysis_data %>% filter(rq2_main) %>% arrange(id, year)
+samples  <- list(RQ1 = data_rq1, RQ2 = data_rq2)
+
+if (n_econ == 19) {
+  stopifnot(nrow(data_rq1) == 326, nrow(data_rq2) == 308)
+}
+if (n_econ == 157) {
+  stopifnot(nrow(data_rq1) == 2505, nrow(data_rq2) == 2381)
+}
+
+controls    <- c("gdp_growth_l1", "aging_l1", "unemployment_l1", "urbanization_l1")
+controls_l2 <- c("gdp_growth_l2", "aging_l2", "unemployment_l2", "urbanization_l2")
+
+rhs <- list(
+  RQ1 = c("contraction_onset", controls),
+  RQ2 = c("contraction_onset", "public_c10", "contraction_onset:public_c10", controls)
+)
+
+key_terms <- list(
+  RQ1 = "contraction_onset",
+  RQ2 = "contraction_onset:public_c10"
+)
+
+# Two-way fixed-effects local projection
+fit_twfe <- function(d, terms, outcome) {
+  fit <- lm(
+    reformulate(c(terms, "factor(id)", "factor(year)"), response = outcome),
+    data = d,
+    na.action = na.fail
+  )
+  stopifnot(nobs(fit) == nrow(d), !anyNA(coef(fit)[terms]))
+  fit
+}
+
+# CR2 test with Satterthwaite degrees of freedom
+cr2_test <- function(fit, cluster, term, null = 0) {
+  ct <- as.data.frame(coef_test(
+    fit,
+    vcov = vcovCR(fit, cluster = cluster, type = "CR2"),
+    test = "Satterthwaite",
+    coefs = term,
+    null_constants = null
+  ))
+  crit <- qt(0.975, df = ct$df_Satt[1])
+  tibble(
+    Estimate = ct$beta[1],
+    SE_CR2   = ct$SE[1],
+    DF       = ct$df_Satt[1],
+    CI_lower = ct$beta[1] - crit * ct$SE[1],
+    CI_upper = ct$beta[1] + crit * ct$SE[1],
+    P_value  = ct$p_Satt[1]
+  )
+}
+
+model_specs <- bind_rows(
+  expand.grid(RQ = "RQ1", Outcome = c("ghe", "oop", "ratio"), Horizon = 0:2,
+              stringsAsFactors = FALSE),
+  expand.grid(RQ = "RQ2", Outcome = c("ghe", "oop"), Horizon = 0:2,
+              stringsAsFactors = FALSE)
+) %>%
+  mutate(Target = paste0("y_", Outcome, "_h", Horizon),
+         Model  = paste(RQ, Outcome, paste0("h", Horizon), sep = "_"))
+
+models <- lapply(seq_len(nrow(model_specs)), function(k) {
+  s <- model_specs[k, ]
+  fit_twfe(samples[[s$RQ]], rhs[[s$RQ]], s$Target)
+})
+names(models) <- model_specs$Model
+```
+
+## 2. Multicollinearity after fixed effects
+
+Each predictor is residualized on the economy and year fixed effects, and
+VIFs are computed from the residualized design. The share of variation left
+after the fixed effects shows how much identifying variation remains.
+
+```{r vif}
+within_vif <- function(d, rq) {
+  X  <- model.matrix(reformulate(rhs[[rq]]), data = d)[, -1, drop = FALSE]
+  FE <- model.matrix(~ factor(id) + factor(year), data = d)
+  Xw <- qr.resid(qr(FE), X)
+  colnames(Xw) <- colnames(X)
+  stopifnot(all(apply(Xw, 2, sd) > 1e-10), qr(Xw)$rank == ncol(Xw))
+
+  Xs <- scale(Xw)
+  vif <- sapply(seq_len(ncol(Xs)), function(j) {
+    e <- qr.resid(qr(Xs[, -j, drop = FALSE]), Xs[, j])
+    sum(Xs[, j]^2) / sum(e^2)
+  })
+
+  tibble(
+    RQ = rq,
+    Variable = colnames(X),
+    Within_variance_share = apply(Xw, 2, var) / apply(X, 2, var),
+    VIF = vif,
+    Condition_number = kappa(Xs, exact = TRUE)
+  )
+}
+
+vif_table <- bind_rows(within_vif(data_rq1, "RQ1"), within_vif(data_rq2, "RQ2")) %>%
+  mutate(across(c(Within_variance_share, VIF, Condition_number), ~ round(.x, 2)))
+
+vif_table
+```
+
+## 3. Residual dependence
+
+Local projection outcomes at h >= 1 overlap across consecutive anchor
+years, so residual serial correlation is expected by construction; the
+serial correlation test is therefore run at h = 0 only. Cross-sectional
+dependence is assessed with the Pesaran CD statistic for unbalanced panels,
+using pairs of economies that share at least `min_shared_years` years.
+Year fixed effects remove the common component, so CD values close to zero
+are expected unless dependence is heterogeneous across economies.
+
+```{r serial_correlation}
+exact_lag_index <- function(id, year) {
+  match(paste(id, year - 1L), paste(id, year))
+}
+
+# Wooldridge-type test: regress first-differenced residuals on their lag;
+# under no serial correlation in levels the coefficient is -0.5
+wooldridge_test <- function(rq, outcome) {
+  d <- samples[[rq]]
+  X <- model.matrix(reformulate(rhs[[rq]]), data = d)[, -1, drop = FALSE]
+  y <- d[[paste0("y_", outcome, "_h0")]]
+
+  prev <- exact_lag_index(d$id, d$year)
+  j <- which(!is.na(prev))
+  DX <- X[j, , drop = FALSE] - X[prev[j], , drop = FALSE]
+  colnames(DX) <- paste0("dx", seq_len(ncol(DX)))
+  fd <- data.frame(id = d$id[j], year = d$year[j], dy = y[j] - y[prev[j]], DX)
+
+  fd_fit <- lm(reformulate(c(colnames(DX), "factor(year)"), response = "dy"),
+               data = fd, na.action = na.fail)
+  fd$e <- resid(fd_fit)
+
+  prev_fd <- exact_lag_index(fd$id, fd$year)
+  k <- which(!is.na(prev_fd))
+  aux <- data.frame(id = fd$id[k], e = fd$e[k], e_lag = fd$e[prev_fd[k]])
+  aux_fit <- lm(e ~ 0 + e_lag, data = aux, na.action = na.fail)
+
+  res <- cr2_test(aux_fit, cluster = aux$id, term = "e_lag", null = -0.5)
+  tibble(RQ = rq, Outcome = outcome, Horizon = 0L,
+         Test = "Serial correlation (Wooldridge)",
+         Statistic = res$Estimate, P_value = res$P_value,
+         Detail = sprintf("Coefficient on lagged FD residual; null = -0.5; triples = %d",
+                          nrow(aux)))
+}
+
+serial_results <- bind_rows(
+  wooldridge_test("RQ1", "ghe"),
+  wooldridge_test("RQ1", "oop"),
+  wooldridge_test("RQ1", "ratio"),
+  wooldridge_test("RQ2", "ghe"),
+  wooldridge_test("RQ2", "oop")
+)
+```
+
+```{r cross_sectional_dependence}
+pesaran_cd <- function(fit, d) {
+  U <- tibble(id = d$id, year = d$year, e = resid(fit)) %>%
+    pivot_wider(names_from = id, values_from = e) %>%
+    select(-year) %>%
+    as.matrix()
+
+  avail  <- !is.na(U)
+  T_ij   <- crossprod(avail)
+  rho    <- suppressWarnings(cor(U, use = "pairwise.complete.obs"))
+  keep   <- upper.tri(T_ij) & T_ij >= min_shared_years & is.finite(rho)
+
+  cd <- sum(sqrt(T_ij[keep]) * rho[keep]) / sqrt(sum(keep))
+  c(CD = cd, P = 2 * pnorm(-abs(cd)), Pairs = sum(keep),
+    Mean_abs_rho = mean(abs(rho[keep])))
+}
+
+cd_results <- bind_rows(lapply(seq_len(nrow(model_specs)), function(k) {
+  s <- model_specs[k, ]
+  r <- pesaran_cd(models[[s$Model]], samples[[s$RQ]])
+  tibble(RQ = s$RQ, Outcome = s$Outcome, Horizon = s$Horizon,
+         Test = "Cross-sectional dependence (Pesaran CD)",
+         Statistic = r["CD"], P_value = r["P"],
+         Detail = sprintf("Pairs = %d; mean |rho| = %.2f", r["Pairs"], r["Mean_abs_rho"]))
+}))
+
+dependence_table <- bind_rows(serial_results, cd_results) %>%
+  mutate(across(c(Statistic, P_value), ~ round(.x, 3)))
+
+print(dependence_table, n = Inf)
+```
+
+## 4. Placebo pre-trend tests
+
+Outcomes are spending changes from t-2 to t-1, before onset. Controls are
+measured at t-2 so that no regressor falls inside the placebo window, and
+the public financing share is measured at t-3. Windows crossing a
+documented data break are excluded. P-values are Holm-adjusted within each
+research question.
+
+```{r placebo}
+placebo_rq1 <- analysis_data %>%
+  filter(rq1_main, !doc_break_pre) %>%
+  filter(if_all(c(pre_ghe_growth, pre_oop_growth, all_of(controls_l2)), ~ !is.na(.x))) %>%
+  arrange(id, year)
+
+placebo_rq2 <- analysis_data %>%
+  filter(placebo_sample) %>%
+  arrange(id, year)
+
+run_placebo <- function(d, terms, term, outcomes, rq) {
+  bind_rows(lapply(outcomes, function(o) {
+    fit <- fit_twfe(d, terms, o)
+    bind_cols(
+      tibble(RQ = rq, Outcome = o, Term = term,
+             Observations = nrow(d),
+             Onsets = sum(d$contraction_onset == 1),
+             Economies = n_distinct(d$id)),
+      cr2_test(fit, cluster = d$id, term = term)
+    )
+  })) %>%
+    mutate(P_value_Holm = p.adjust(P_value, method = "holm"))
+}
+
+placebo_results <- bind_rows(
+  run_placebo(placebo_rq1,
+              c("contraction_onset", controls_l2),
+              "contraction_onset",
+              c("pre_ghe_growth", "pre_oop_growth", "pre_ratio_growth"),
+              "RQ1"),
+  run_placebo(placebo_rq2,
+              c("contraction_onset", "public_c10_l3",
+                "contraction_onset:public_c10_l3", controls_l2),
+              "contraction_onset:public_c10_l3",
+              c("pre_ghe_growth", "pre_oop_growth"),
+              "RQ2")
+) %>%
+  mutate(across(where(is.double), ~ round(.x, 3)))
+
+placebo_results
+```
+
+## 5. Leave-one-economy-out influence
+
+The h = 2 coefficients of interest are re-estimated dropping one economy
+at a time. Point estimates only; the full-sample CR2 interval is shown for
+reference.
+
+```{r leave_one_out}
+loo_specs <- tibble(
+  RQ      = c("RQ1", "RQ1", "RQ2", "RQ2"),
+  Outcome = c("ghe", "oop", "ghe", "oop")
+) %>%
+  mutate(Target = paste0("y_", Outcome, "_h2"),
+         Term   = unlist(key_terms[RQ]))
+
+loo_results <- bind_rows(lapply(seq_len(nrow(loo_specs)), function(k) {
+  s <- loo_specs[k, ]
+  d <- samples[[s$RQ]]
+  bind_rows(lapply(sort(unique(d$id)), function(i) {
+    d_i <- filter(d, id != i)
+    tibble(RQ = s$RQ, Outcome = s$Outcome, Term = s$Term,
+           Dropped_id = i,
+           Dropped_economy = d$country[d$id == i][1],
+           Onsets_dropped = sum(d$contraction_onset[d$id == i] == 1),
+           Estimate = unname(coef(fit_twfe(d_i, rhs[[s$RQ]], s$Target))[s$Term]))
+  }))
+}))
+
+full_sample <- bind_rows(lapply(seq_len(nrow(loo_specs)), function(k) {
+  s <- loo_specs[k, ]
+  d <- samples[[s$RQ]]
+  bind_cols(select(s, RQ, Outcome, Term),
+            cr2_test(models[[paste(s$RQ, s$Outcome, "h2", sep = "_")]],
+                     cluster = d$id, term = s$Term))
+}))
+
+loo_summary <- loo_results %>%
+  left_join(select(full_sample, RQ, Outcome, Full = Estimate, CI_lower, CI_upper),
+            by = c("RQ", "Outcome")) %>%
+  group_by(RQ, Outcome, Term) %>%
+  summarise(
+    Full_sample   = first(Full),
+    LOO_minimum   = min(Estimate),
+    LOO_maximum   = max(Estimate),
+    Same_sign     = mean(sign(Estimate) == sign(first(Full))),
+    Outside_CI    = sum(Estimate < first(CI_lower) | Estimate > first(CI_upper)),
+    Most_influential = Dropped_economy[which.max(abs(Estimate - first(Full)))],
+    .groups = "drop"
+  ) %>%
+  mutate(across(where(is.double), ~ round(.x, 2)))
+
+loo_summary
+```
+
+```{r loo_figure, fig.width=9, fig.height=6, dpi=300}
+panel_labels <- c(
+  "RQ1.ghe" = "RQ1: onset, GHE", "RQ1.oop" = "RQ1: onset, OOP",
+  "RQ2.ghe" = "RQ2: interaction, GHE", "RQ2.oop" = "RQ2: interaction, OOP"
+)
+
+loo_plot_data <- loo_results %>%
+  mutate(Panel = factor(panel_labels[paste(RQ, Outcome, sep = ".")],
+                        levels = panel_labels)) %>%
+  group_by(Panel) %>%
+  mutate(Rank = rank(Estimate, ties.method = "first")) %>%
+  ungroup()
+
+ref_data <- full_sample %>%
+  mutate(Panel = factor(panel_labels[paste(RQ, Outcome, sep = ".")],
+                        levels = panel_labels))
+
+p_loo <- ggplot(loo_plot_data, aes(x = Rank, y = Estimate)) +
+  geom_rect(data = ref_data, inherit.aes = FALSE,
+            aes(xmin = -Inf, xmax = Inf, ymin = CI_lower, ymax = CI_upper),
+            fill = "#0072B2", alpha = 0.12) +
+  geom_hline(data = ref_data, aes(yintercept = Estimate), color = "#0072B2") +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "grey50") +
+  geom_point(size = 0.9, color = "#B54A3A") +
+  facet_wrap(~ Panel, scales = "free_y") +
+  labs(x = "Economy dropped (ranked by estimate)",
+       y = "h = 2 coefficient (log points)",
+       caption = "Line and band: full-sample estimate and CR2 95% CI.") +
+  theme_minimal(base_size = 11) +
+  theme(panel.grid.minor = element_blank())
+
+p_loo
+```
+
+## 6. Export
+
+```{r export}
+write.csv(vif_table,        file.path(output_dir, "Table_S_VIF.csv"), row.names = FALSE)
+write.csv(dependence_table, file.path(output_dir, "Table_S_residual_dependence.csv"), row.names = FALSE)
+write.csv(placebo_results,  file.path(output_dir, "Table_placebo_pretrend.csv"), row.names = FALSE)
+write.csv(loo_summary,      file.path(output_dir, "Table_S_leave_one_out_summary.csv"), row.names = FALSE)
+write.csv(loo_results,      file.path(output_dir, "Leave_one_out_estimates.csv"), row.names = FALSE)
+
+ggsave(file.path(output_dir, "Figure_S_leave_one_out.png"), p_loo,
+       width = 9, height = 6, dpi = 600, bg = "white")
+ggsave(file.path(output_dir, "Figure_S_leave_one_out.pdf"), p_loo,
+       width = 9, height = 6, bg = "white")
+
+writeLines(capture.output(sessionInfo()), file.path(output_dir, "Session_Info.txt"))
+```
+
+## 7. Placebo pre-trend table in Word
+
+```{r export_placebo_word}
+library(flextable)
+
+placebo_outcome_labels <- c(
+  pre_ghe_growth = "Government health expenditure",
+  pre_oop_growth = "Out-of-pocket expenditure",
+  pre_ratio_growth = "GHE/OOP log ratio"
+)
+placebo_test_labels <- c(
+  RQ1 = "RQ1. Contraction onset",
+  RQ2 = "RQ2. Public financing interaction"
+)
+format_placebo_p <- function(p) ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))
+
+placebo_word_table <- placebo_results %>%
+  transmute(
+    Test = unname(placebo_test_labels[RQ]),
+    Outcome = unname(placebo_outcome_labels[Outcome]),
+    Estimate = sprintf("%.2f", Estimate),
+    `CR2 SE` = sprintf("%.2f", SE_CR2),
+    df = sprintf("%.1f", DF),
+    `95% CI` = sprintf("[%.2f, %.2f]", CI_lower, CI_upper),
+    `p-value` = format_placebo_p(P_value),
+    `Holm p-value` = format_placebo_p(P_value_Holm)
+  )
+
+placebo_sample_notes <- placebo_results %>%
+  distinct(RQ, Observations, Economies, Onsets) %>%
+  with(sprintf(
+    "The %s sample includes %d economy-years from %d economies and %d contraction onsets.",
+    RQ, Observations, Economies, Onsets
+  ))
+
+placebo_notes <- c(
+  paste("Outcomes measure changes from t-2 to t-1, where t is the index year.",
+        "GHE and OOP are real per capita government and out-of-pocket health expenditure.",
+        "Estimates and confidence intervals are in log points."),
+  paste("RQ1 reports the contraction-onset coefficient. RQ2 reports the onset interaction",
+        "per 10 percentage-point higher public financing share measured at t-3."),
+  paste("Models include economy and year fixed effects and covariates measured at t-2.",
+        "Confidence intervals and p-values use economy-clustered CR2 standard errors",
+        "with Satterthwaite degrees of freedom."),
+  "Holm p-values adjust for tests across outcomes within each research question.",
+  placebo_sample_notes
+)
+
+placebo_ft <- flextable(placebo_word_table) %>%
+  merge_v(j = "Test") %>%
+  add_footer_lines(placebo_notes) %>%
+  theme_booktabs() %>%
+  font(fontname = "Arial", part = "all") %>%
+  fontsize(size = 9, part = "all") %>%
+  fontsize(size = 8, part = "footer") %>%
+  bold(part = "header") %>%
+  align(align = "center", part = "all") %>%
+  align(j = c("Test", "Outcome"), align = "left", part = "body") %>%
+  align(align = "left", part = "footer") %>%
+  autofit() %>%
+  fit_to_width(max_width = 9.5)
+
+placebo_section <- officer::prop_section(
+  page_size = officer::page_size(orient = "landscape"),
+  page_margins = officer::page_mar(top = 0.7, bottom = 0.7, left = 0.7, right = 0.7)
+)
+
+save_as_docx(
+  `Supplementary Table S8. Placebo tests for spending changes before onset` = placebo_ft,
+  path = file.path(output_dir, "Table_placebo_pretrend.docx"),
+  pr_section = placebo_section
+)
+```

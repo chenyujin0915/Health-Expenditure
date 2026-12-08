@@ -1,0 +1,5 @@
+"RQ","Outcome","Term","Full_sample","LOO_minimum","LOO_maximum","Same_sign","Outside_CI","Most_influential"
+"RQ1","ghe","contraction_onset",-7.15,-7.63,-6.48,1,0,"Central African Republic"
+"RQ1","oop","contraction_onset",-1.65,-2.1,-1.23,1,0,"Fiji"
+"RQ2","ghe","contraction_onset:public_c10",0.66,0.38,0.83,1,0,"Comoros"
+"RQ2","oop","contraction_onset:public_c10",0.13,-0.03,0.49,0.99,0,"Liberia"

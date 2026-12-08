@@ -1,0 +1,541 @@
+---
+title: "Data cleaning: health spending after economic contractions"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 0. Settings
+
+Change `input_file` to switch between the 19-economy APEC panel and the
+157-economy WDI panel. All checks below adapt to the panel that is loaded.
+
+```{r settings}
+input_file  <- "WDI_health_panel_2000_2023_157_economies.xlsx"
+# input_file <- "data.xlsx"   # original 19-economy APEC panel
+
+input_sheet <- "Sheet1"
+first_year  <- 2000L
+last_year   <- 2023L
+base_year   <- 2015L
+
+# Pre-specified thresholds (fix these before looking at results)
+extreme_change_threshold <- 50   # log points, annual change in real GHE or OOP
+fx_check_threshold       <- 0.9  # |dlog(EXR) - dlog(deflator)| flagged for review
+```
+
+## 1. Load packages and import data
+
+```{r import_data, message=FALSE}
+library(readxl)
+library(dplyr)
+
+data <- read_excel(input_file, sheet = input_sheet)
+
+str(data)
+head(data)
+```
+
+## 2. Data cleaning and quality assessment
+
+```{r data_cleaning}
+required_vars <- c(
+  "country", "id", "year", "GDP.PC.G",
+  "GHE.PC", "OOP.PC", "GHE.CHE.P", "HEX.PC",
+  "GDP.DEFL", "EXR.LCU.USD", "POPAG.P", "UEM.P", "URB.P"
+)
+stopifnot(all(required_vars %in% names(data)))
+
+numeric_vars <- setdiff(required_vars, "country")
+stopifnot(
+  all(sapply(data[numeric_vars], is.numeric)),
+  all(sapply(data[numeric_vars], function(x) all(is.finite(x)))),
+  !anyNA(data$country)
+)
+
+data_clean <- data %>%
+  mutate(
+    country = trimws(as.character(country)),
+    id      = as.integer(id),
+    year    = as.integer(year)
+  ) %>%
+  filter(year >= first_year, year <= last_year) %>%
+  arrange(id, year)
+
+n_econ  <- n_distinct(data_clean$id)
+n_years <- last_year - first_year + 1L
+
+# Balanced panel with consecutive years (lag() and lead() rely on this)
+stopifnot(
+  n_distinct(data_clean$country) == n_econ,
+  nrow(distinct(data_clean, id, country)) == n_econ,
+  !anyDuplicated(data_clean[c("id", "year")]),
+  setequal(unique(data_clean$year), first_year:last_year),
+  all(count(data_clean, id)$n == n_years),
+  nrow(data_clean) == n_econ * n_years,
+  all(tapply(data_clean$year, data_clean$id, function(y) all(diff(y) == 1)))
+)
+
+positive_vars <- c("GHE.PC", "OOP.PC", "HEX.PC", "GDP.DEFL", "EXR.LCU.USD")
+stopifnot(all(sapply(data_clean[positive_vars], function(x) all(x > 0))))
+
+percentage_vars <- c("GHE.CHE.P", "POPAG.P", "UEM.P", "URB.P")
+stopifnot(all(sapply(
+  data_clean[percentage_vars], function(x) all(x >= 0 & x <= 100)
+)))
+
+# Components cannot exceed current health expenditure
+stopifnot(
+  all(data_clean$GHE.PC <= data_clean$HEX.PC * 1.001),
+  all(data_clean$OOP.PC <= data_clean$HEX.PC * 1.001)
+)
+
+data_clean %>%
+  summarise(
+    Economies    = n_distinct(id),
+    Start_year   = min(year),
+    End_year     = max(year),
+    Observations = n(),
+    Missing      = sum(is.na(data_clean))
+  )
+```
+
+## 3. Harmonize currency units in the exchange-rate series
+
+WDI reports the official exchange rate in the currency in use in each year.
+For economies that adopted the euro or the US dollar during the panel,
+years before adoption are in the old currency. Because the GDP deflator is
+an index and is unaffected, mixing units creates artificial jumps in real
+spending (for example, about -570 log points for Greece in 2001). Years
+before adoption are converted into the new currency using the irrevocable
+conversion rates.
+
+```{r currency_harmonization}
+currency_changes <- tribble(
+  ~country,          ~adoption_year, ~old_per_new, ~note,
+  "Greece",          2001L, 340.750,  "Euro: GRD per EUR",
+  "Slovenia",        2007L, 239.640,  "Euro: SIT per EUR",
+  "Cyprus",          2008L, 0.585274, "Euro: CYP per EUR",
+  "Malta",           2008L, 0.429300, "Euro: MTL per EUR",
+  "Slovak Republic", 2009L, 30.1260,  "Euro: SKK per EUR",
+  "Estonia",         2011L, 15.6466,  "Euro: EEK per EUR",
+  "Latvia",          2014L, 0.702804, "Euro: LVL per EUR",
+  "Lithuania",       2015L, 3.45280,  "Euro: LTL per EUR",
+  "Croatia",         2023L, 7.53450,  "Euro: HRK per EUR",
+  "El Salvador",     2001L, 8.75000,  "Dollarization: SVC per USD"
+)
+
+# Report listed economies that are not in this panel
+missing_cc <- setdiff(currency_changes$country, data_clean$country)
+if (length(missing_cc) > 0) {
+  message("Not in panel (no adjustment applied): ",
+          paste(missing_cc, collapse = ", "))
+}
+
+data_clean <- data_clean %>%
+  left_join(select(currency_changes, country, adoption_year, old_per_new),
+            by = "country") %>%
+  mutate(
+    EXR.LCU.USD.raw = EXR.LCU.USD,
+    EXR.LCU.USD = if_else(
+      !is.na(adoption_year) & year < adoption_year,
+      EXR.LCU.USD / old_per_new,
+      EXR.LCU.USD
+    )
+  ) %>%
+  select(-adoption_year, -old_per_new)
+
+# Diagnostic: remaining large movements of the exchange rate relative to
+# the deflator. Review these; genuine devaluations (e.g. DR Congo 2001)
+# are expected, unit changes are not.
+fx_review <- data_clean %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    dlog_exr  = log(EXR.LCU.USD) - lag(log(EXR.LCU.USD)),
+    dlog_defl = log(GDP.DEFL) - lag(log(GDP.DEFL))
+  ) %>%
+  ungroup() %>%
+  filter(abs(dlog_exr - dlog_defl) > fx_check_threshold) %>%
+  select(country, year, EXR.LCU.USD, dlog_exr, dlog_defl)
+
+print(fx_review)
+
+# After harmonization, no adopting economy should show a jump in its
+# adoption year larger than ordinary exchange-rate movements
+adoption_check <- data_clean %>%
+  inner_join(currency_changes, by = "country") %>%
+  group_by(country) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(dlog_exr = log(EXR.LCU.USD) - lag(log(EXR.LCU.USD))) %>%
+  filter(year == adoption_year) %>%
+  ungroup()
+
+stopifnot(all(abs(adoption_check$dlog_exr) < 0.3))
+```
+
+## 4. Convert nominal health expenditure into real expenditure
+
+Real spending is expressed in constant 2015 US dollars at the 2015
+exchange rate:
+E_it = N_it x (R_it / R_i,2015) x (D_i,2015 / D_it).
+This assumes the WHO converted local currency to US dollars with the WDI
+official exchange rate. Where official and market rates diverge (see
+Section 5), that assumption fails.
+
+```{r real_health_expenditure}
+data_clean <- data_clean %>%
+  group_by(id) %>%
+  mutate(
+    deflator_base = 100 * GDP.DEFL / GDP.DEFL[year == base_year],
+    fx_base       = EXR.LCU.USD[year == base_year],
+    conversion_factor = (EXR.LCU.USD / fx_base) / (deflator_base / 100),
+
+    ghe_real = GHE.PC * conversion_factor,
+    oop_real = OOP.PC * conversion_factor,
+    hex_real = HEX.PC * conversion_factor,
+
+    ln_ghe = log(ghe_real),
+    ln_oop = log(oop_real),
+    ln_hex = log(hex_real),
+    ln_ghe_oop_ratio = ln_ghe - ln_oop
+  ) %>%
+  ungroup()
+
+base_check <- filter(data_clean, year == base_year)
+stopifnot(
+  all(near(base_check$ghe_real, base_check$GHE.PC)),
+  all(near(base_check$oop_real, base_check$OOP.PC)),
+  all(near(base_check$hex_real, base_check$HEX.PC))
+)
+```
+
+## 5. Flag data breaks
+
+Two kinds of flags. Documented breaks are country-years with an identified
+measurement problem: GDP deflator splices (deflator jumps far above
+inflation with a stable exchange rate) and periods when the official
+exchange rate did not reflect the rate used for conversion. Verify each
+against the WDI country notes before finalizing. Extreme changes are any
+annual change in real GHE or OOP larger than the pre-specified threshold;
+these also catch revisions in the WHO expenditure series (for example
+Sao Tome and Principe 2006, Liberia 2013, Vanuatu 2014 to 2015).
+
+A flag in year b marks the level shift between b-1 and b. An outcome
+measured from t-1 to t+h is affected if b falls in t to t+h.
+
+```{r data_breaks}
+documented_breaks <- bind_rows(
+  tibble(country = "Ghana",              year = 2006L, type = "GDP deflator splice"),
+  tibble(country = "Guyana",             year = 2006L, type = "GDP deflator splice"),
+  tibble(country = "Sierra Leone",       year = 2001L, type = "GDP deflator splice"),
+  tibble(country = "Iran, Islamic Rep.", year = 2002L, type = "Exchange-rate unification"),
+  tibble(country = "Lebanon",            year = 2020:2023,
+         type = "Official rate unrepresentative")
+)
+
+missing_db <- setdiff(documented_breaks$country, data_clean$country)
+if (length(missing_db) > 0) {
+  message("Documented-break economies not in panel: ",
+          paste(missing_db, collapse = ", "))
+}
+
+data_clean <- data_clean %>%
+  left_join(mutate(documented_breaks, doc_break = TRUE) %>% select(-type),
+            by = c("country", "year")) %>%
+  mutate(doc_break = coalesce(doc_break, FALSE)) %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    d_ghe = 100 * (ln_ghe - lag(ln_ghe)),
+    d_oop = 100 * (ln_oop - lag(ln_oop)),
+    extreme_change = coalesce(
+      abs(d_ghe) > extreme_change_threshold |
+        abs(d_oop) > extreme_change_threshold,
+      FALSE
+    ),
+
+    # Outcome windows (t-1 to t+h) touched by a break
+    doc_break_h0 = doc_break,
+    doc_break_h1 = doc_break | coalesce(lead(doc_break, 1), FALSE),
+    doc_break_h2 = doc_break_h1 | coalesce(lead(doc_break, 2), FALSE),
+
+    extreme_h0 = extreme_change,
+    extreme_h1 = extreme_change | coalesce(lead(extreme_change, 1), FALSE),
+    extreme_h2 = extreme_h1 | coalesce(lead(extreme_change, 2), FALSE),
+
+    # Placebo window (t-2 to t-1)
+    doc_break_pre = coalesce(lag(doc_break, 1), FALSE),
+    extreme_pre   = coalesce(lag(extreme_change, 1), FALSE)
+  ) %>%
+  ungroup()
+
+data_clean %>%
+  filter(extreme_change | doc_break) %>%
+  select(country, year, d_ghe, d_oop, doc_break, extreme_change) %>%
+  arrange(desc(abs(d_ghe))) %>%
+  print(n = 50)
+```
+
+## 6. Construct economic contraction variables
+
+```{r economic_contraction}
+data_clean <- data_clean %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    gdp_growth_l1 = lag(GDP.PC.G, 1),
+    gdp_growth_l2 = lag(GDP.PC.G, 2),
+    negative_growth = as.integer(GDP.PC.G < 0),
+
+    # Eligible years: previous-year growth non-negative
+    at_risk = !is.na(gdp_growth_l1) & gdp_growth_l1 >= 0,
+
+    contraction_onset = case_when(
+      !at_risk      ~ NA_integer_,
+      GDP.PC.G < 0  ~ 1L,
+      GDP.PC.G >= 0 ~ 0L
+    ),
+
+    # Severity in percentage points (0 for comparison years)
+    contraction_depth = if_else(at_risk, pmax(-GDP.PC.G, 0), NA_real_),
+
+    # Stricter thresholds: mild contractions are excluded, not recoded
+    contraction_m1 = case_when(
+      !at_risk       ~ NA_integer_,
+      GDP.PC.G < -1  ~ 1L,
+      GDP.PC.G >= 0  ~ 0L,
+      TRUE           ~ NA_integer_
+    ),
+    contraction_m2 = case_when(
+      !at_risk       ~ NA_integer_,
+      GDP.PC.G < -2  ~ 1L,
+      GDP.PC.G >= 0  ~ 0L,
+      TRUE           ~ NA_integer_
+    ),
+
+    # Comparison years followed by negative growth within two years
+    future_negative = coalesce(lead(GDP.PC.G, 1) < 0, FALSE) |
+                      coalesce(lead(GDP.PC.G, 2) < 0, FALSE),
+    clean_comparison = case_when(
+      is.na(contraction_onset) ~ NA,
+      contraction_onset == 1L  ~ TRUE,
+      TRUE                     ~ !future_negative
+    ),
+
+    # Episode type, used only for onset years
+    episode = case_when(
+      year %in% 2008:2009 ~ "GFC",
+      year == 2020        ~ "COVID",
+      TRUE                ~ "Other"
+    )
+  ) %>%
+  ungroup()
+
+sum(data_clean$contraction_onset == 1, na.rm = TRUE)
+
+data_clean %>%
+  filter(contraction_onset == 1) %>%
+  count(episode)
+```
+
+## 7. Construct public financing and control variables
+
+```{r explanatory_variables}
+data_clean <- data_clean %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    public_share_l1 = lag(GHE.CHE.P, 1),
+    public_share_l2 = lag(GHE.CHE.P, 2),
+    public_share_l3 = lag(GHE.CHE.P, 3),
+    public_share_avg3 = (public_share_l1 + public_share_l2 + public_share_l3) / 3,
+
+    # Primary moderator: share at t-2, centered at 60%, per 10 points
+    public_c10      = (public_share_l2 - 60) / 10,
+    public_c10_l1   = (public_share_l1 - 60) / 10,
+    public_c10_l3   = (public_share_l3 - 60) / 10,
+    public_c10_avg3 = (public_share_avg3 - 60) / 10,
+
+    # Controls at t-1 (main) and t-2 (placebo models)
+    aging_l1        = lag(POPAG.P, 1),
+    unemployment_l1 = lag(UEM.P, 1),
+    urbanization_l1 = lag(URB.P, 1),
+    aging_l2        = lag(POPAG.P, 2),
+    unemployment_l2 = lag(UEM.P, 2),
+    urbanization_l2 = lag(URB.P, 2)
+  ) %>%
+  ungroup()
+```
+
+## 8. Construct local projection outcomes
+
+```{r outcome_variables}
+data_clean <- data_clean %>%
+  group_by(id) %>%
+  arrange(year, .by_group = TRUE) %>%
+  mutate(
+    y_ghe_h0 = 100 * (ln_ghe - lag(ln_ghe)),
+    y_ghe_h1 = 100 * (lead(ln_ghe, 1) - lag(ln_ghe)),
+    y_ghe_h2 = 100 * (lead(ln_ghe, 2) - lag(ln_ghe)),
+
+    y_oop_h0 = 100 * (ln_oop - lag(ln_oop)),
+    y_oop_h1 = 100 * (lead(ln_oop, 1) - lag(ln_oop)),
+    y_oop_h2 = 100 * (lead(ln_oop, 2) - lag(ln_oop)),
+
+    y_hex_h0 = 100 * (ln_hex - lag(ln_hex)),
+    y_hex_h1 = 100 * (lead(ln_hex, 1) - lag(ln_hex)),
+    y_hex_h2 = 100 * (lead(ln_hex, 2) - lag(ln_hex)),
+
+    y_ratio_h0 = y_ghe_h0 - y_oop_h0,
+    y_ratio_h1 = y_ghe_h1 - y_oop_h1,
+    y_ratio_h2 = y_ghe_h2 - y_oop_h2,
+
+    # Placebo outcomes: change from t-2 to t-1
+    pre_ghe_growth   = 100 * (lag(ln_ghe, 1) - lag(ln_ghe, 2)),
+    pre_oop_growth   = 100 * (lag(ln_oop, 1) - lag(ln_oop, 2)),
+    pre_hex_growth   = 100 * (lag(ln_hex, 1) - lag(ln_hex, 2)),
+    pre_ratio_growth = pre_ghe_growth - pre_oop_growth
+  ) %>%
+  ungroup()
+```
+
+## 9. Grouping variables
+
+APEC membership is identified by the original IDs 1 to 19. The names are
+checked so that an ID change cannot silently misclassify economies.
+
+```{r grouping_variables}
+apec_names <- c(
+  "Australia", "BruneiDarussalam", "Canada", "Chile", "China",
+  "Indonesia", "Japan", "Korea", "Malaysia", "Mexico", "NewZealand",
+  "PapuaNewGuinea", "Peru", "Philippines", "Russia", "Singapore",
+  "Thailand", "UnitedStates", "VietNam"
+)
+
+data_clean <- data_clean %>%
+  mutate(apec = id <= 19L)
+
+stopifnot(setequal(
+  unique(data_clean$country[data_clean$apec]),
+  intersect(apec_names, unique(data_clean$country))
+))
+
+# Baseline (2000) health spending tercile as an income proxy
+baseline_tier <- data_clean %>%
+  filter(year == first_year) %>%
+  transmute(id, hex_2000 = HEX.PC) %>%
+  mutate(spending_tier = cut(
+    hex_2000,
+    breaks = quantile(hex_2000, c(0, 1/3, 2/3, 1)),
+    labels = c("Low", "Middle", "High"),
+    include.lowest = TRUE
+  ))
+
+data_clean <- left_join(data_clean, baseline_tier, by = "id")
+```
+
+## 10. Define analytical samples
+
+The common sample uses observations with all horizons available. The main
+sample excludes outcome windows that cross a documented break. The other
+flags define sensitivity samples.
+
+```{r analytical_samples}
+analysis_data <- data_clean %>%
+  mutate(
+    rq1_h0 = at_risk & complete.cases(
+      contraction_onset, gdp_growth_l1, aging_l1,
+      unemployment_l1, urbanization_l1,
+      y_ghe_h0, y_oop_h0, y_hex_h0
+    ),
+    rq1_h1 = rq1_h0 & complete.cases(y_ghe_h1, y_oop_h1, y_hex_h1),
+    rq1_h2 = rq1_h1 & complete.cases(y_ghe_h2, y_oop_h2, y_hex_h2),
+
+    rq2_h0 = rq1_h0 & !is.na(public_c10),
+    rq2_h1 = rq1_h1 & !is.na(public_c10),
+    rq2_h2 = rq1_h2 & !is.na(public_c10),
+
+    # Main samples: common horizon, no documented break in the window
+    rq1_main = rq1_h2 & !doc_break_h2,
+    rq2_main = rq2_h2 & !doc_break_h2,
+
+    # Sensitivity samples
+    rq1_no_extreme   = rq1_h2 & !extreme_h2,
+    rq2_no_extreme   = rq2_h2 & !extreme_h2,
+    rq1_pre_covid    = rq1_main & (year + 2L <= 2019L),
+    rq2_pre_covid    = rq2_main & (year + 2L <= 2019L),
+    rq1_clean_ctrl   = rq1_main & coalesce(clean_comparison, FALSE),
+    rq2_matched_l3   = rq2_main & !is.na(public_c10_l3),
+    placebo_sample   = rq2_matched_l3 & complete.cases(
+      pre_ghe_growth, pre_oop_growth,
+      aging_l2, unemployment_l2, urbanization_l2, gdp_growth_l2
+    ) & !doc_break_pre
+  )
+
+data_rq1 <- filter(analysis_data, rq1_main)
+data_rq2 <- filter(analysis_data, rq2_main)
+```
+
+## 11. Verify the analysis-ready dataset
+
+```{r final_validation}
+sample_flags <- c(
+  "rq1_h0", "rq1_h1", "rq1_h2", "rq2_h0", "rq2_h1", "rq2_h2",
+  "rq1_main", "rq2_main", "rq1_no_extreme", "rq2_no_extreme",
+  "rq1_pre_covid", "rq2_pre_covid", "rq1_clean_ctrl",
+  "rq2_matched_l3", "placebo_sample"
+)
+
+sample_summary <- tibble(
+  Sample       = sample_flags,
+  Observations = sapply(sample_flags, function(x) sum(analysis_data[[x]])),
+  Onsets       = sapply(sample_flags, function(x)
+    sum(analysis_data$contraction_onset[analysis_data[[x]]] == 1, na.rm = TRUE)),
+  Economies    = sapply(sample_flags, function(x)
+    n_distinct(analysis_data$id[analysis_data[[x]]]))
+)
+print(sample_summary, n = Inf)
+
+# Expected counts (from an independent replication of this pipeline)
+if (n_econ == 19) {
+  stopifnot(
+    sum(analysis_data$contraction_onset == 1, na.rm = TRUE) == 53,
+    sum(analysis_data$rq1_h2) == 326,
+    sum(analysis_data$contraction_onset[analysis_data$rq1_h2] == 1) == 48,
+    sum(analysis_data$rq2_h2) == 308,
+    sum(analysis_data$contraction_onset[analysis_data$rq2_h2] == 1) == 42,
+    nrow(data_rq1) == 326,   # no documented breaks among the 19
+    nrow(data_rq2) == 308
+  )
+}
+
+if (n_econ == 157) {
+  stopifnot(
+    sum(analysis_data$contraction_onset == 1, na.rm = TRUE) == 508,
+    sum(analysis_data$rq1_h2) == 2514,
+    sum(analysis_data$contraction_onset[analysis_data$rq1_h2] == 1) == 462,
+    sum(analysis_data$rq2_h2) == 2388,
+    nrow(data_rq1) == 2505,
+    sum(data_rq1$contraction_onset == 1) == 459,
+    nrow(data_rq2) == 2381,
+    sum(data_rq2$contraction_onset == 1) == 433,
+    sum(analysis_data$rq1_no_extreme) == 2341
+  )
+}
+
+glimpse(analysis_data)
+```
+
+## 12. Save analysis-ready dataset
+
+```{r save_data}
+out_stub <- tools::file_path_sans_ext(basename(input_file))
+saveRDS(analysis_data, paste0("analysis_data_", out_stub, ".rds"))
+write.csv(analysis_data, paste0("analysis_data_", out_stub, ".csv"),
+          row.names = FALSE)
+writeLines(capture.output(sessionInfo()),
+           paste0("sessionInfo_", out_stub, ".txt"))
+```
