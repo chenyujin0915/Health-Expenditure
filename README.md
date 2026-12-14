@@ -1,2 +1,3 @@
-# Health-Expenditure-APEC
-Health Spending Dynamics Following Economic Contractions in APEC Economies: The Role of Public Financing
+# Health-Expenditure
+Health Spending After Economic Contractions: 
+Budget Size, Health Priority and Public Financing in 157 Economies
